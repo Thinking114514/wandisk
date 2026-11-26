@@ -1,0 +1,79 @@
+# 腕盘（BaiduPanWear）—— Wear OS 百度网盘客户端
+
+一个可直接编译运行的 Wear OS 3+（minSdk 30 / targetSdk 35）百度网盘应用。数据来自
+`pan.baidu.com` / `openapi.baidu.com` 的 Web 接口；UI 全部使用 Jetpack Compose +
+Wear Material 3 **Expressive（M3E）**。默认以 **Mock 数据源** 运行，无真实账号也能体验全部页面。
+
+> 仅供个人学习与技术交流。百度网盘协议属逆向/非官方接口，随时可能失效；请勿用于商业、爬取或绕过风控。
+> 登录凭证等同于账号控制权，务必妥善保管。
+
+## 技术栈
+- Kotlin 2.0.21 + Gradle Kotlin DSL + Version Catalog；单 Activity + Compose Navigation。
+- UI：`androidx.wear.compose:compose-foundation` + `compose-material3`（1.5.0-beta01，M3E）。
+- 架构：MVVM + 单向数据流 + Repository；Hilt 依赖注入；Room + DataStore；EncryptedSharedPreferences 加密凭证。
+- 网络：OkHttp + Retrofit + kotlinx.serialization；协程 + Flow；Coil 图片；WorkManager 后台传输。
+
+## 目录结构
+```
+app/src/main/kotlin/com/panwear/watch/
+  data/model         领域模型
+  data/local         Room / DataStore / 加密 TokenStore
+  data/remote        BaiduPanApi（接口收敛层）、DTO、错误码映射
+  data/repository    PanRepository / Mock / Remote / Router
+  data/wear          Data Layer 监听服务 + PhoneBridge
+  transfer           WorkManager 传输调度与 Worker
+  ui/screens        各页面；ui/components 复用组件；ui/navigation 路由
+```
+
+## 配置 client_id 与回调
+1. 在 [百度网盘开放平台](https://pan.baidu.com/union/) 创建应用，得到 AppKey（client_id）与 SecretKey（client_secret）。
+2. 编辑根目录 `local.properties`（不要提交仓库）：
+   ```properties
+   baidu.client.id=你的AppKey
+   baidu.client.secret=你的SecretKey
+   ```
+3. 设备码模式回调/轮询无需自建服务端；`client_id`/`client_secret` 会被写进 `BuildConfig`。
+
+> 风险：`client_secret` 打进 APK 无法真正保密，公开分发会被提取。正式产品应改由**服务端代理**持有 SecretKey，
+> 手表只向你的服务端交换 access_token。个人自用可接受此风险。
+
+## 如何登录
+- **设备码模式（默认）**：登录页点「获取设备码」→ 在手机浏览器打开 `verification_url` 输入用户码完成授权，手表轮询自动换 token。
+- **手机授权（BDUSS 下发）**：手机端 App 通过 Wearable Data Layer 发送
+  `MessageClient` 消息 path=`/baidu/credentials`、`DataMap{b duss, stoken}`；手表加密保存后即可浏览个人网盘。
+  手机端通过 `DataClient` path=`/baidu/search`、`DataMap{keyword}` 可下发搜索词。
+- **Mock 模式**：设置里开启「体验模式」即可用内置演示数据体验全部功能。
+
+> 说明：设备码（openapi）只拿到 access_token，其文件接口仅能访问 `/apps/{appname}`；
+> 浏览个人网盘根目录需手机下发 BDUSS。这是百度开放平台的权限边界，不是本应用的 bug。
+
+## 编译运行
+```bash
+# 本机（aarch64）已配置好 aapt2 覆盖；x86_64 开发机删除 gradle.properties 里的 aapt2 行即可
+cd baidupan-wear
+./gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+构建产物 `app-debug.apk` 可直接侧载到手表面板 / 模拟器。
+
+## 测试
+```bash
+./gradlew :app:testDebugUnitTest          # 单元测试（错误码映射 / Mock 仓库 / 分片规划 + Compose UI）
+```
+
+## 已知限制与 TODO（未假装验证的字段）
+- 设备码 token 轮询参数 `code`、`openapi=xpansdk` 依据官方 PHP SDK 与文档推断，未在真机二次确认。
+- 网页 `api/membership/user`（会员状态）非官方文档，见 `BaiduDtos.kt` 中 TODO 抓包方法。
+- 分享、下载直链、上传（precreate/superfile2/create）等字段均以网页抓包为参照，见 `docs/api-map.md` 每行的「验证方法」。
+- 上传域名应通过「获取上传域名」接口获取，代码中 `d.pcs.baidu.com` 仅为示例，勿在生产固定。
+- Wear OS 后台限制：长时间传输依赖前台服务；WorkManager 在手表息屏后可能被系统延迟，AOD 下只展示进度不播放大动画。
+
+## 合规与账号安全
+- 本项目不会上传你的凭证；BDUSS/STOKEN/token 仅用 `EncryptedSharedPreferences`（AES256-GCM/SIV）加密存本机。
+- Data Layer 传输内容可被配对设备读取，故不额外加密传输；敏感环境建议只在你自己的手机/手表间使用。
+- 频繁/并发请求可能触发风控（errno 31045/31066、-62），已内置节流与指数退避，但请勿恶意调用。
+- 删除、彻底删除、取消分享等危险操作需二次确认；M3 1.5 的 `ConfirmationDialog` 是瞬态结果提示（无确认/取消按钮），
+  因此预确认改用 M3 `AlertDialog`（confirm/dismiss），成功后再用 `SuccessConfirmationDialog` 提示结果。
+
+## 接口对照表
+见 [docs/api-map.md](docs/api-map.md)。

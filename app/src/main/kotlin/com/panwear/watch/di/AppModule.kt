@@ -1,0 +1,54 @@
+package com.panwear.watch.di
+
+import android.content.Context
+import androidx.room.Room
+import coil.ImageLoader
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
+import com.panwear.watch.data.local.AppDatabase
+import com.panwear.watch.data.local.FileIndexDao
+import com.panwear.watch.data.local.LibraryDao
+import com.panwear.watch.data.local.TransferDao
+import com.panwear.watch.data.repository.PanRepository
+import com.panwear.watch.data.repository.PanRepositoryRouter
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class AppModule {
+    @Binds
+    abstract fun bindPanRepository(router: PanRepositoryRouter): PanRepository
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object PersistenceModule {
+    @Provides @Singleton
+    fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
+        Room.databaseBuilder(context, AppDatabase::class.java, "pan_wear.db").build()
+
+    @Provides fun provideTransferDao(db: AppDatabase): TransferDao = db.transferDao()
+    @Provides fun provideLibraryDao(db: AppDatabase): LibraryDao = db.libraryDao()
+    @Provides fun provideFileIndexDao(db: AppDatabase): FileIndexDao = db.fileIndexDao()
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object ImageModule {
+    @Provides @Singleton
+    fun provideImageLoader(@ApplicationContext context: Context): ImageLoader =
+        ImageLoader.Builder(context)
+            .memoryCache {
+                MemoryCache.Builder(context).maxSizeBytes(20 * 1024 * 1024).build()
+            }
+            .diskCache {
+                DiskCache.Builder().directory(context.cacheDir.resolve("coil_cache")).maxSizeBytes(64 * 1024 * 1024).build()
+            }
+            .build()
+}

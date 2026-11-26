@@ -1,0 +1,250 @@
+package com.panwear.watch.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.SwipeToDismissValue
+import androidx.wear.compose.foundation.rememberSwipeToDismissBoxState
+import androidx.wear.compose.material3.Card
+import androidx.wear.compose.material3.CardDefaults
+import androidx.wear.compose.material3.Dialog
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.SwipeToDismissBox
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.minimumInteractiveComponentSize
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import com.panwear.watch.data.model.PanCategory
+import com.panwear.watch.data.model.PanItem
+import com.panwear.watch.ui.theme.Coral
+import com.panwear.watch.ui.theme.Lime
+import com.panwear.watch.ui.theme.Sky
+import com.panwear.watch.ui.theme.SurfaceHigh
+import com.panwear.watch.ui.theme.TextMuted
+import com.panwear.watch.util.categoryBadge
+import com.panwear.watch.util.itemSubtitle
+
+// ---------- Chip（M3E 药丸） ----------
+
+@Composable
+fun PanChip(
+    text: String,
+    selected: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {},
+) {
+    val bg = if (selected) Lime else SurfaceHigh
+    val fg = if (selected) Color.Black else TextMuted
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .minimumInteractiveComponentSize()
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = fg, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// ---------- SplitToggleChip（自定义 M3E 分段开关） ----------
+
+@Composable
+fun SplitToggleChip(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    onLabel: String = "开",
+    offLabel: String = "关",
+) {
+    Row(
+        modifier = modifier.clip(RoundedCornerShape(50)).background(SurfaceHigh),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PanChip(onLabel, selected = checked, modifier = Modifier.weight(1f)) { onCheckedChange(true) }
+        PanChip(offLabel, selected = !checked, modifier = Modifier.weight(1f)) { onCheckedChange(false) }
+    }
+}
+
+// ---------- PositionIndicator（底部页码点） ----------
+
+@Composable
+fun PositionIndicator(current: Int, total: Int, modifier: Modifier = Modifier) {
+    val safeTotal = total.coerceAtLeast(1)
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(safeTotal) { i ->
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 2.dp)
+                    .size(if (i == current % safeTotal) 8.dp else 5.dp)
+                    .background(if (i == current % safeTotal) Lime else TextMuted.copy(alpha = 0.4f), CircleShape)
+            )
+        }
+    }
+}
+
+// ---------- OptionsMenu（列表型选项菜单） ----------
+
+@Composable
+fun OptionsMenu(
+    visible: Boolean,
+    title: String,
+    options: List<Pair<String, () -> Unit>>,
+    onDismiss: () -> Unit,
+) {
+    if (!visible) return
+    Dialog(visible = visible, onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(8.dp))
+            options.forEach { (label, action) ->
+                Card(onClick = { onDismiss(); action() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+    }
+}
+
+// ---------- 文件类型徽标 ----------
+
+@Composable
+fun FileTypeBadge(item: PanItem, modifier: Modifier = Modifier) {
+    val color = when (item.category) {
+        PanCategory.FOLDER -> Sky
+        PanCategory.IMAGE -> Lime
+        PanCategory.VIDEO -> Coral
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    Box(
+        modifier = modifier.size(34.dp).background(color, RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(categoryBadge(item), color = Color.Black, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+// ---------- 列表项（每屏 1–2 条信息） ----------
+
+@Composable
+fun PanListItem(
+    item: PanItem,
+    selected: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
+) {
+    val border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, Lime) else null
+    Card(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = if (selected) SurfaceHigh else MaterialTheme.colorScheme.surfaceContainer),
+        border = border,
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            FileTypeBadge(item)
+            Spacer(Modifier.size(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(itemSubtitle(item), style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (selected) {
+                Text("✓", color = Lime, style = MaterialTheme.typography.titleMedium)
+            } else if (item.isDir) {
+                Text("›", color = TextMuted, style = MaterialTheme.typography.titleLarge)
+            }
+        }
+    }
+}
+
+// ---------- 滑动删除 + 撤销（SwipeToDismissBox） ----------
+
+@Composable
+fun SwipeToDismissItem(
+    onDismissed: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val state = rememberSwipeToDismissBoxState()
+    LaunchedEffect(state.currentValue) {
+        if (state.currentValue == SwipeToDismissValue.Dismissed) onDismissed()
+    }
+    SwipeToDismissBox(state = state, modifier = modifier, content = { isBackground ->
+        if (isBackground) {
+            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorDim), contentAlignment = Alignment.CenterEnd) {
+                Text("删除", color = MaterialTheme.colorScheme.onError, modifier = Modifier.padding(16.dp))
+            }
+        } else {
+            content()
+        }
+    })
+}
+
+// ---------- 状态占位（加载 / 空 / 错误 / 离线） ----------
+
+@Composable
+fun StatePane(
+    emoji: String,
+    title: String,
+    subtitle: String? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(emoji, style = MaterialTheme.typography.displaySmall)
+        Spacer(Modifier.height(8.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        if (!subtitle.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextMuted, textAlign = TextAlign.Center)
+        }
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(12.dp))
+            PanChip(actionLabel, selected = true, onClick = onAction)
+        }
+    }
+}
+
+@Composable fun LoadingState(label: String = "加载中…") = StatePane("⏳", label)
+@Composable fun EmptyState(label: String = "这里空空如也") = StatePane("🗂", label)
+@Composable fun ErrorState(message: String, onRetry: (() -> Unit)? = null, onLogin: (() -> Unit)? = null) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        StatePane("⚠️", "出错了", message, actionLabel = if (onRetry != null) "重试" else null, onAction = onRetry)
+        if (onLogin != null) {
+            Spacer(Modifier.height(8.dp))
+            PanChip("重新登录", onClick = onLogin)
+        }
+    }
+}
+@Composable fun OfflineState(onRetry: () -> Unit) = StatePane("📡", "当前处于离线状态", "请检查网络连接", "重试", onRetry)
