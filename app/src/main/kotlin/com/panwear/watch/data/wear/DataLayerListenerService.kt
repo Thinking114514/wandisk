@@ -11,9 +11,10 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 /**
- * 接收手机端下发的 BDUSS/STOKEN、搜索词与文件打开请求。
- * 协议（与手机端 App 约定，README 有示例）：
- *  - MessageClient path = /baidu/credentials，data = DataMap{b duss, stoken}
+ * 接收手机端下发的 BDUSS/STOKEN、登出指令、搜索词与文件打开请求。
+ * 协议（与手机端 App 约定，见 phone 模块 PhoneProtocol）：
+ *  - MessageClient path = /baidu/credentials，data = DataMap{bduss, stoken}
+ *  - MessageClient path = /baidu/logout，通知手表清除凭证
  *  - DataClient path = /baidu/search，data = DataMap{keyword}
  */
 @AndroidEntryPoint
@@ -31,6 +32,7 @@ class DataLayerListenerService : WearableListenerService() {
                     tokenStore.saveCookie(bduss, stoken, map.getString("display_name"), parseVip(map.getInt("vip")))
                 }
             }
+            PATH_LOGOUT -> tokenStore.clear()
             else -> Unit
         }
     }
@@ -54,6 +56,7 @@ class DataLayerListenerService : WearableListenerService() {
 
     companion object {
         const val PATH_CREDENTIALS = "/baidu/credentials"
+        const val PATH_LOGOUT = "/baidu/logout"
         const val PATH_SEARCH = "/baidu/search"
     }
 }
