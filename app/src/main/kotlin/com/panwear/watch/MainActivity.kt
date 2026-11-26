@@ -15,12 +15,15 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lifecycle.addObserver(
-            AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
-                override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) { AmbientState.set(true) }
-                override fun onExitAmbient() { AmbientState.set(false) }
-            })
-        )
+        // 部分设备 Ambient 支持异常，失败仅代表无 AOD 降级，不应阻止启动。
+        runCatching {
+            lifecycle.addObserver(
+                AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
+                    override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) { AmbientState.set(true) }
+                    override fun onExitAmbient() { AmbientState.set(false) }
+                })
+            )
+        }
         setContent {
             PanWearTheme {
                 AppScaffold {

@@ -21,17 +21,22 @@ import javax.inject.Singleton
 class TokenStore @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
+    // 加密存储失败（个别机型/手表密钥库异常）时降级为普通存储，绝不因凭证存储崩溃。
     private val prefs: SharedPreferences by lazy {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        EncryptedSharedPreferences.create(
-            context,
-            "pan_secure_tokens",
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
+        runCatching {
+            val masterKey = MasterKey.Builder(context)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            EncryptedSharedPreferences.create(
+                context,
+                "pan_secure_tokens",
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+            )
+        }.getOrElse {
+            context.getSharedPreferences("pan_tokens_fallback", Context.MODE_PRIVATE)
+        }
     }
 
     private val _session = MutableStateFlow<AuthSession>(readSession())

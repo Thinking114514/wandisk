@@ -13,6 +13,7 @@ object PhoneProtocol {
     // 数据路径（DataClient）
     const val PATH_SEARCH = "/baidu/search"             // 手机 → 手表：搜索词回传
     const val PATH_OPEN_FILE = "/baidu/open_file"       // 手表 → 手机：打开文件（DataItem）
+    const val PATH_CRASH = "/baidu/crash"               // 手表 → 手机：崩溃堆栈上报
 
     const val PREFS = "pan_phone"
     const val KEY_SEARCH_PENDING = "search_pending"

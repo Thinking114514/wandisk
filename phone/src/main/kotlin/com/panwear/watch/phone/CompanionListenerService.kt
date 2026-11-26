@@ -40,14 +40,45 @@ class CompanionListenerService : WearableListenerService() {
             for (event in dataEvents) {
                 if (event.type != DataEvent.TYPE_CHANGED) continue
                 val item = event.dataItem
-                if (item.uri.path == PhoneProtocol.PATH_OPEN_FILE) {
-                    val map = item.data?.let { DataMap.fromByteArray(it) }
-                    openOnPhone(map?.getString("name") ?: getString(R.string.open_on_phone))
+                when (item.uri.path) {
+                    PhoneProtocol.PATH_OPEN_FILE -> {
+                        val map = item.data?.let { DataMap.fromByteArray(it) }
+                        openOnPhone(map?.getString("name") ?: getString(R.string.open_on_phone))
+                    }
+                    PhoneProtocol.PATH_CRASH -> {
+                        val map = item.data?.let { DataMap.fromByteArray(it) }
+                        val stack = map?.getString("stack") ?: "（无堆栈）"
+                        notifyCrash(stack)
+                    }
                 }
             }
         } finally {
             dataEvents.release()
         }
+    }
+
+    private fun notifyCrash(stack: String) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_CRASH, "腕盘崩溃", NotificationManager.IMPORTANCE_HIGH)
+        )
+        val intent = Intent(this, PhoneCompanionActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pi = PendingIntent.getActivity(
+            this, 1, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        nm.notify(
+            2,
+            NotificationCompat.Builder(this, CHANNEL_CRASH)
+                .setSmallIcon(R.drawable.ic_launcher)
+                .setContentTitle("手表端崩溃")
+                .setContentText(stack.lineSequence().take(3).joinToString("\n"))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(stack.take(2000)))
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .build()
+        )
     }
 
     /** TODO: verify —— 网盘文件在手机网页端的深链格式以抓包为准，当前仅打开网盘主页。 */
@@ -83,5 +114,6 @@ class CompanionListenerService : WearableListenerService() {
 
     companion object {
         private const val CHANNEL_ID = "pan_phone"
+        private const val CHANNEL_CRASH = "pan_crash"
     }
 }
