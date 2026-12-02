@@ -108,10 +108,15 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.2.3（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.2.4（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
+                    PanChip("分享完整日志", onClick = { shareFullLog(context) }, modifier = Modifier.fillMaxWidth())
+                    PanChip("清空日志", onClick = {
+                        clearLogs(context)
+                        logText = "日志已清空"
+                    }, modifier = Modifier.fillMaxWidth())
                     if (showLog) {
                         Spacer(Modifier.height(6.dp))
                         Text(
@@ -133,6 +138,52 @@ fun SettingsScreen(
 @Composable
 fun EdgeBack(onBack: () -> Unit) {
     androidx.wear.compose.material3.TextButton(onClick = onBack) { Text("返回") }
+}
+
+/** 拼装完整诊断日志：版本/机型信息 + weblogin_log.txt 全文 + crash.txt 全文（各设上限）。 */
+private fun buildFullLog(context: android.content.Context): String {
+    val readAll = { name: String, max: Int ->
+        runCatching {
+            val f = java.io.File(context.filesDir, name)
+            if (f.exists()) {
+                val t = f.readText()
+                if (t.length > max) t.takeLast(max) + "\n…（前段已截断，总长 ${t.length} 字符）" else t
+            } else "（$name 不存在）"
+        }.getOrDefault("（读取 $name 失败）")
+    }
+    return buildString {
+        appendLine("=== 腕盘诊断日志 ===")
+        appendLine("应用版本: ${com.panwear.watch.BuildConfig.VERSION_NAME} (${com.panwear.watch.BuildConfig.VERSION_CODE})")
+        appendLine("设备: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}  Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
+        appendLine("WebView: " + runCatching { android.webkit.WebView.getCurrentWebViewPackage()?.versionName }.getOrNull() ?: "未知")
+        appendLine()
+        appendLine("── weblogin_log.txt ──")
+        appendLine(readAll("weblogin_log.txt", 300_000))
+        appendLine()
+        appendLine("── crash.txt ──")
+        appendLine(readAll("crash.txt", 150_000))
+    }
+}
+
+/** 通过系统分享面板导出完整日志（微信 / QQ / 邮件 / 蓝牙均可接收）。 */
+private fun shareFullLog(context: android.content.Context) {
+    runCatching {
+        val text = buildFullLog(context)
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_SUBJECT, "腕盘诊断日志")
+            putExtra(android.content.Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(android.content.Intent.createChooser(intent, "分享日志"))
+    }.onFailure {
+        android.widget.Toast.makeText(context, "没有可用的分享应用", android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun clearLogs(context: android.content.Context) {
+    listOf("weblogin_log.txt", "crash.txt").forEach { name ->
+        runCatching { java.io.File(context.filesDir, name).writeText("") }
+    }
 }
 
 @Composable

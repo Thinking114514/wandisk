@@ -50,9 +50,11 @@ fun LoginScreen(
         vm.loginWithCookies(bduss, null)
     }
 
-    // 已登录或 Mock 模式自动进入主页。
-    LaunchedEffect(session, settings.useMock) {
-        if (settings.useMock || session !is AuthSession.Anonymous) onBack()
+    // 仅在真正登录成功后自动进入主页。
+    // 注意：绝不能把 settings.useMock 作为条件——settingsFlow 的初始占位值 useMock=true
+    // 会在 DataStore 加载完成前触发导航，导致「登录页闪一下就被弹回主页」（v1.2.3 及之前的 bug）。
+    LaunchedEffect(session) {
+        if (session !is AuthSession.Anonymous) onBack()
     }
 
     ScreenScaffold(scrollState = listState) { padding ->        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
@@ -76,7 +78,7 @@ fun LoginScreen(
                 item { WatchWebLoginSection(
                     onWebLogin = onWebLogin,
                     onPaste = { pasteBduss() },
-                    onMock = { vm.setUseMock(true) },
+                    onMock = { vm.setUseMock(true); onBack() },
                 ) }
             }
             item {
