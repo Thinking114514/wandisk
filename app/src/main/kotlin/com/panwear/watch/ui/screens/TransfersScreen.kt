@@ -1,6 +1,7 @@
 package com.panwear.watch.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,20 +53,21 @@ fun TransfersScreen(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun TaskRow(t: TransferTask, vm: TransfersViewModel) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (t.type == TransferType.DOWNLOAD) "↓" else "↑", color = if (t.type == TransferType.DOWNLOAD) Lime else Coral, style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.width(6.dp))
-            Text(t.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(t.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE))
         }
         val ratio = if (t.totalBytes > 0) (t.bytesDone.toFloat() / t.totalBytes).coerceIn(0f, 1f) else 0f
         Box(Modifier.fillMaxWidth().height(8.dp).background(TextMuted.copy(alpha = 0.3f), RoundedCornerShape(50))) {
             Box(Modifier.fillMaxWidth(ratio).height(8.dp).background(if (t.status == TransferStatus.FAILED) Coral else Lime, RoundedCornerShape(50)))
         }
         Text("${formatBytes(t.bytesDone)} / ${formatBytes(t.totalBytes)} · ${formatSpeed(t.speedBytesPerSec)}", style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
             when (t.status) {
                 TransferStatus.RUNNING, TransferStatus.QUEUED -> {
                     PanChip("暂停") { vm.pause(t.id) }

@@ -47,7 +47,7 @@ fun SearchScreen(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     Text("搜索", style = MaterialTheme.typography.titleLarge, color = Lime)
                     if (state.query.isNotBlank()) Text("“${state.query}”", style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFFA8A8A0), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Row {
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                         PanChip("键盘输入") { input() }
                         PanChip("语音输入", selected = true) { input() }
                     }

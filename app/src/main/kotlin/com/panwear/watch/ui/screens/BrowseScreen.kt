@@ -1,6 +1,10 @@
 package com.panwear.watch.ui.screens
 
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +46,7 @@ import com.panwear.watch.util.isPreviewableImage
 import com.panwear.watch.util.isPreviewableText
 import com.panwear.watch.util.parentPath
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BrowseScreen(
     path: String,
@@ -83,8 +88,17 @@ fun BrowseScreen(
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text(breadcrumb(state.path), style = MaterialTheme.typography.titleMedium, color = Lime, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(
+                        breadcrumb(state.path),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Lime,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // 路径过长时跑马灯滚动显示完整内容。
+                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                    )
+                    // FlowRow：一行放不下自动换行，修复圆形表盘上药丸互相重叠/越界的问题。
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         PanChip("名称", selected = state.sortBy == "name") { vm.setSort("name") }
                         PanChip("时间", selected = state.sortBy == "time") { vm.setSort("time") }
                         PanChip("大小", selected = state.sortBy == "size") { vm.setSort("size") }
@@ -92,13 +106,13 @@ fun BrowseScreen(
                     }
                     if (state.multiSelect) {
                         Text("已选 ${state.selection.size} 项", style = MaterialTheme.typography.labelMedium, color = Lime)
-                        Row {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             PanChip("操作", selected = true) { showActions = true }
                             PanChip("新建文件夹") { newFolderInput() }
                             PanChip("取消") { vm.clearSelection() }
                         }
                     } else {
-                        Row {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             PanChip("新建文件夹") { newFolderInput() }
                             if (state.path != "/") PanChip("上级") { parentPath(state.path)?.let(onOpenDir) }
                         }
@@ -169,6 +183,7 @@ fun BrowseScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShareDialog(onDismiss: () -> Unit, onCreate: (String?, Int) -> Unit) {
     var period by remember { mutableStateOf(7) }
@@ -177,13 +192,13 @@ private fun ShareDialog(onDismiss: () -> Unit, onCreate: (String?, Int) -> Unit)
     androidx.wear.compose.material3.Dialog(visible = true, onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text("创建分享", style = MaterialTheme.typography.titleMedium)
-            Row {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PanChip("1天", selected = period == 1) { period = 1 }
                 PanChip("7天", selected = period == 7) { period = 7 }
                 PanChip("30天", selected = period == 30) { period = 30 }
                 PanChip("永久", selected = period == 0) { period = 0 }
             }
-            Row {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PanChip("公开", selected = !withPwd) { withPwd = false }
                 PanChip("加密", selected = withPwd) { withPwd = true }
             }
