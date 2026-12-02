@@ -44,8 +44,9 @@ app/src/main/kotlin/com/panwear/watch/
 > 手表只向你的服务端交换 access_token。个人自用可接受此风险。
 
 ## 如何登录（手表独立，无需手机）
+- **手机号登录（推荐）**：登录页点「手机号登录（短信验证码）」→ 手表 WebView 打开百度**手机版**登录页（wappass），输入手机号接收短信验证码即可登录（也支持账号密码）；成功后自动从 Cookie 捕获 BDUSS/STOKEN 加密保存（`WatchWebLoginActivity`）。
+  页面加载失败 / WebView 异常时会**在页面上显示具体原因**并写入 `crash.txt`，不会静默退出。
 - **设备码模式**：登录页点「获取设备码」→ 在任意设备浏览器打开 `verification_url` 输入用户码完成授权，手表轮询自动换 token。
-- **手表内网页登录**：登录页点「手表内网页登录」→ 手表 WebView 打开百度登录页，登录成功后自动从 Cookie 捕获 BDUSS/STOKEN 并加密保存（`WatchWebLoginActivity`）。
 - **粘贴 BDUSS**：手表键盘输入 BDUSS 兜底。
 - **Mock 模式**：设置里开启「体验模式」即可用内置演示数据体验全部功能。
 

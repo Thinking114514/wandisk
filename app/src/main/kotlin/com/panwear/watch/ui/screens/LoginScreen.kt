@@ -92,11 +92,11 @@ fun LoginScreen(
 @Composable
 private fun WatchWebLoginSection(onWebLogin: () -> Unit, onPaste: () -> Unit, onMock: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("在手表上直接登录", style = MaterialTheme.typography.titleMedium)
+        Text("手机号登录", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
-        Text("打开百度登录页，登录成功后自动捕获凭证并加密保存。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        Text("在手表上输入手机号，接收短信验证码即可登录；也支持账号密码。凭证自动捕获并加密保存。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         Spacer(Modifier.height(12.dp))
-        Button(onClick = onWebLogin, modifier = Modifier.fillMaxWidth()) { Text("手表内网页登录") }
+        Button(onClick = onWebLogin, modifier = Modifier.fillMaxWidth()) { Text("手机号登录（短信验证码）") }
         Spacer(Modifier.height(8.dp))
         PanChip("粘贴 BDUSS", onClick = onPaste, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
