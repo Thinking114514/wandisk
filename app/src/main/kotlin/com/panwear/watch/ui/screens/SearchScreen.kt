@@ -50,7 +50,6 @@ fun SearchScreen(
                     Row {
                         PanChip("键盘输入") { input() }
                         PanChip("语音输入", selected = true) { input() }
-                        PanChip("手机端输入") { vm.requestFromPhone() }
                     }
                     Spacer(Modifier.height(8.dp))
                 }

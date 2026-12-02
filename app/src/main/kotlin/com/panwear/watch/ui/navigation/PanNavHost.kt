@@ -1,8 +1,8 @@
 package com.panwear.watch.ui.navigation
 
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -21,14 +21,17 @@ import com.panwear.watch.ui.screens.SearchScreen
 import com.panwear.watch.ui.screens.SettingsScreen
 import com.panwear.watch.ui.screens.TransfersScreen
 import com.panwear.watch.ui.screens.TrashScreen
-import com.panwear.watch.ui.viewmodel.PhoneViewModel
+import com.panwear.watch.ui.login.WatchWebLoginActivity
 
 @Composable
 fun PanNavHost(navController: NavHostController) {
-    val phoneVm: PhoneViewModel = hiltViewModel()
     NavHost(navController = navController, startDestination = Routes.LOGIN) {
         composable(Routes.LOGIN) {
-            LoginScreen(onBack = { navController.navigate(Routes.HOME) { popUpTo(Routes.LOGIN) { inclusive = true } } })
+            val ctx = navController.context
+            LoginScreen(
+                onBack = { navController.navigate(Routes.HOME) { popUpTo(Routes.LOGIN) { inclusive = true } } },
+                onWebLogin = { ctx.startActivity(Intent(ctx, WatchWebLoginActivity::class.java)) },
+            )
         }
         composable(Routes.HOME) {
             HomeScreen(
@@ -76,7 +79,7 @@ fun PanNavHost(navController: NavHostController) {
                 modifiedAt = 0L,
                 category = runCatching { PanCategory.valueOf(a?.getString("cat").orEmpty()) }.getOrDefault(PanCategory.OTHER),
             )
-            PreviewScreen(item = item, onBack = { navController.popBackStack() }, onSendToPhone = { phoneVm.sendToPhone(item) })
+            PreviewScreen(item = item, onBack = { navController.popBackStack() })
         }
         composable(Routes.SEARCH) {
             SearchScreen(

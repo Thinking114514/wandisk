@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -178,15 +179,26 @@ data class PreviewUiState(
 @HiltViewModel
 class PreviewViewModel @Inject constructor(
     private val repository: PanRepository,
+    private val settings: SettingsRepository,
+    private val scheduler: TransferScheduler,
 ) : ViewModel() {
     private val _state = MutableStateFlow(PreviewUiState())
     val state: StateFlow<PreviewUiState> = _state.asStateFlow()
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val messages = _messages.asSharedFlow()
 
     fun loadText(item: PanItem) = viewModelScope.launch {
         _state.value = PreviewUiState(isLoading = true)
         runCatching { repository.previewText(item, 256 * 1024) }
             .onSuccess { _state.value = PreviewUiState(text = it, isLoading = false) }
             .onFailure { _state.value = PreviewUiState(isLoading = false, error = BaiduErrorMapper.toUi(it)) }
+    }
+
+    /** 手表本地下载（替代旧「发送到手机」）：走 WorkManager 断点续传队列。 */
+    fun download(item: PanItem) = viewModelScope.launch {
+        val dir = settings.settings.first().downloadDir
+        val id = scheduler.enqueueDownload(item.path, item.name, dir, item.size, item.fsId)
+        _messages.emit("已加入下载队列 #$id")
     }
 }
 

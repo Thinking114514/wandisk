@@ -2,6 +2,20 @@
 
 生成时间：2026-12-02 · 目标：把本项目转移到另一台设备继续开发。
 
+## 2026-12-02 之后的重要变更（去 Google 框架 + 手表独立登录）
+
+- 移除全部 GMS 依赖：`play-services-wearable`、`kotlinx-coroutines-play-services` 已从
+  Version Catalog 与 app/build.gradle.kts 删除；Manifest 删除了 Wearable Listener Service
+  与 `com.google.android.wearable` 共享库声明。
+- 删除 `PhoneBridge` / `DataLayerListenerService`；`PhoneViewModel`、`LoginMode.PHONE_PUSH`
+  已移除，登录方式改为 `DEVICE_CODE` / `WATCH_WEBVIEW`。
+- 手表独立登录：新增 `ui/login/WatchWebLoginActivity`，手表 WebView 打开百度登录页，
+  自动捕获 BDUSS/STOKEN 并经 TokenStore 加密保存；另有设备码与粘贴 BDUSS 两条路径。
+- 「发送到手机查看」改为「下载到手表」（PreviewViewModel.download → TransferScheduler）。
+- 崩溃上报由 Wearable DataClient 推送改为本地通知（filesDir/crash.txt + NotificationManager）。
+- `settings.gradle.kts` 不再 include `:phone`（手机伴侣下线，目录仅存档）。
+- 历史存储值 `login_mode=PHONE_PUSH` 会安全回退为 `DEVICE_CODE`。
+
 ## 项目是什么
 
 Wear OS 手表端「百度网盘」客户端（模块 `app`，包名 com.panwear.watch）+ 手机伴侣

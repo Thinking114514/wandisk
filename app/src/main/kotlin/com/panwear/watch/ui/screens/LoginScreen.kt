@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,9 +30,16 @@ import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.AuthViewModel
 
+/**
+ * 登录页：手表完全独立登录，不依赖手机伴侣 App。
+ *  - 设备码模式：在任意设备浏览器打开 verification_url 输入用户码；
+ *  - 手表网页登录：直接在手表 WebView 里登录百度账号（捕获 BDUSS/STOKEN）；
+ *  - 兜底：手动粘贴 BDUSS。
+ */
 @Composable
 fun LoginScreen(
     onBack: () -> Unit,
+    onWebLogin: () -> Unit = {},
     vm: AuthViewModel = hiltViewModel(),
 ) {
     val session by vm.session.collectAsStateWithLifecycle()
@@ -45,26 +49,22 @@ fun LoginScreen(
     val pasteBduss = rememberRemoteInputLauncher("粘贴 BDUSS") { bduss ->
         vm.loginWithCookies(bduss, null)
     }
-    val pasteStoken = rememberRemoteInputLauncher("粘贴 STOKEN（可跳过）") { stoken ->
-        // 简化：分两次录入，先 BDUSS 后 STOKEN。
-    }
 
     // 已登录或 Mock 模式自动进入主页。
     LaunchedEffect(session, settings.useMock) {
         if (settings.useMock || session !is AuthSession.Anonymous) onBack()
     }
 
-    ScreenScaffold(scrollState = listState) { padding ->
-        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
+    ScreenScaffold(scrollState = listState) { padding ->        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     Text("登录腕盘", style = MaterialTheme.typography.titleLarge, color = Lime)
-                    Text("授权后即可浏览你的百度网盘", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text("手表独立登录，无需手机 App", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(12.dp))
                     SplitToggleChip(
                         checked = settings.loginMode == LoginMode.DEVICE_CODE,
-                        onCheckedChange = { vm.setLoginMode(if (it) LoginMode.DEVICE_CODE else LoginMode.PHONE_PUSH) },
-                        onLabel = "设备码", offLabel = "手机授权",
+                        onCheckedChange = { vm.setLoginMode(if (it) LoginMode.DEVICE_CODE else LoginMode.WATCH_WEBVIEW) },
+                        onLabel = "设备码", offLabel = "手表登录",
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -73,17 +73,11 @@ fun LoginScreen(
             if (settings.loginMode == LoginMode.DEVICE_CODE) {
                 item { DeviceCodeSection(deviceState, onStart = { vm.startDeviceCode() }, onReset = { vm.resetDeviceState() }) }
             } else {
-                item {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("等待手机授权", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(4.dp))
-                        Text("在手机端 App 选择「下发凭证」，或手动粘贴 BDUSS。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                        Spacer(Modifier.height(12.dp))
-                        Button(onClick = { pasteBduss() }, modifier = Modifier.fillMaxWidth()) { Text("粘贴 BDUSS") }
-                        Spacer(Modifier.height(8.dp))
-                        PanChip("以体验模式进入", selected = true, onClick = { vm.resetDeviceState() }, modifier = Modifier.fillMaxWidth())
-                    }
-                }
+                item { WatchWebLoginSection(
+                    onWebLogin = onWebLogin,
+                    onPaste = { pasteBduss() },
+                    onMock = { vm.setUseMock(true) },
+                ) }
             }
             item {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
@@ -96,6 +90,21 @@ fun LoginScreen(
 }
 
 @Composable
+private fun WatchWebLoginSection(onWebLogin: () -> Unit, onPaste: () -> Unit, onMock: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("在手表上直接登录", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        Text("打开百度登录页，登录成功后自动捕获凭证并加密保存。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = onWebLogin, modifier = Modifier.fillMaxWidth()) { Text("手表内网页登录") }
+        Spacer(Modifier.height(8.dp))
+        PanChip("粘贴 BDUSS", onClick = onPaste, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        PanChip("以体验模式进入", selected = true, onClick = onMock, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
 private fun DeviceCodeSection(state: DeviceAuthState, onStart: () -> Unit, onReset: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when (state) {
@@ -104,7 +113,7 @@ private fun DeviceCodeSection(state: DeviceAuthState, onStart: () -> Unit, onRes
             }
             is DeviceAuthState.RequestingCode -> Text("正在获取设备码…", style = MaterialTheme.typography.bodyMedium)
             is DeviceAuthState.Waiting -> {
-                Text("在手机浏览器打开授权页", style = MaterialTheme.typography.titleMedium)
+                Text("在任意浏览器打开授权页", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(state.code.verificationUrl, style = MaterialTheme.typography.bodySmall, color = Lime, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(8.dp))

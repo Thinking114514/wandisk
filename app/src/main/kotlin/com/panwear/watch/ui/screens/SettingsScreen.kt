@@ -52,8 +52,8 @@ fun SettingsScreen(
                     Text("登录方式", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     SplitToggleChip(
                         checked = state.loginMode == LoginMode.DEVICE_CODE,
-                        onCheckedChange = { vm.setLoginMode(if (it) LoginMode.DEVICE_CODE else LoginMode.PHONE_PUSH) },
-                        onLabel = "设备码", offLabel = "手机",
+                        onCheckedChange = { vm.setLoginMode(if (it) LoginMode.DEVICE_CODE else LoginMode.WATCH_WEBVIEW) },
+                        onLabel = "设备码", offLabel = "手表登录",
                         modifier = Modifier.width(140.dp),
                     )
                 }
@@ -87,8 +87,8 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.0.0", style = MaterialTheme.typography.titleMedium)
-                    Text("数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text("腕盘 v1.2.0（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     Text("账号风险提示", style = MaterialTheme.typography.labelMedium, color = Coral)
                     Text("BDUSS/STOKEN 等同登录态，请勿泄露。设备码模式的 SecretKey 若打包进 APK 无法保密，正式发布应改用服务端代理。", style = MaterialTheme.typography.bodySmall, color = TextMuted)

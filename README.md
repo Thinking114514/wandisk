@@ -7,6 +7,12 @@ Wear Material 3 **Expressive（M3E）**。默认以 **Mock 数据源** 运行，
 > 仅供个人学习与技术交流。百度网盘协议属逆向/非官方接口，随时可能失效；请勿用于商业、爬取或绕过风控。
 > 登录凭证等同于账号控制权，务必妥善保管。
 
+## 零 Google 框架依赖
+- 不引入 `com.google.android.gms:*`（含 play-services-wearable / Wearable Data Layer），
+  不依赖 `com.google.android.wearable` 共享库，可在无 GMS 的 Wear OS / 类 Wear 手表上独立运行。
+- UI 与架构层仅使用 AndroidX + Wear Compose + Hilt + OkHttp/Retrofit，均为 JVM/AndroidX 组件。
+- 登录完全在手表上完成，不再需要手机伴侣 App（phone 模块已移出构建，代码仅存档）。
+
 ## 技术栈
 - Kotlin 2.0.21 + Gradle Kotlin DSL + Version Catalog；单 Activity + Compose Navigation。
 - UI：`androidx.wear.compose:compose-foundation` + `compose-material3`（1.5.0-beta01，M3E）。
@@ -37,19 +43,18 @@ app/src/main/kotlin/com/panwear/watch/
 > 风险：`client_secret` 打进 APK 无法真正保密，公开分发会被提取。正式产品应改由**服务端代理**持有 SecretKey，
 > 手表只向你的服务端交换 access_token。个人自用可接受此风险。
 
-## 如何登录
-- **设备码模式（默认）**：登录页点「获取设备码」→ 在手机浏览器打开 `verification_url` 输入用户码完成授权，手表轮询自动换 token。
-- **手机授权（BDUSS 下发）**：手机端 App 通过 Wearable Data Layer 发送
-  `MessageClient` 消息 path=`/baidu/credentials`、`DataMap{b duss, stoken}`；手表加密保存后即可浏览个人网盘。
-  手机端通过 `DataClient` path=`/baidu/search`、`DataMap{keyword}` 可下发搜索词。
+## 如何登录（手表独立，无需手机）
+- **设备码模式**：登录页点「获取设备码」→ 在任意设备浏览器打开 `verification_url` 输入用户码完成授权，手表轮询自动换 token。
+- **手表内网页登录**：登录页点「手表内网页登录」→ 手表 WebView 打开百度登录页，登录成功后自动从 Cookie 捕获 BDUSS/STOKEN 并加密保存（`WatchWebLoginActivity`）。
+- **粘贴 BDUSS**：手表键盘输入 BDUSS 兜底。
 - **Mock 模式**：设置里开启「体验模式」即可用内置演示数据体验全部功能。
 
 > 说明：设备码（openapi）只拿到 access_token，其文件接口仅能访问 `/apps/{appname}`；
-> 浏览个人网盘根目录需手机下发 BDUSS。这是百度开放平台的权限边界，不是本应用的 bug。
+> 浏览个人网盘根目录需 BDUSS（手表网页登录或手动粘贴获得）。这是百度开放平台的权限边界，不是本应用的 bug。
 
 ## 编译运行
 ```bash
-# 本机（aarch64）已配置好 aapt2 覆盖；x86_64 开发机删除 gradle.properties 里的 aapt2 行即可
+# 不依赖 Google 服务；x86_64 开发机确保 gradle.properties 里的 aapt2 覆盖行已注释
 cd baidupan-wear
 ./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk

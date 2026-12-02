@@ -43,7 +43,6 @@ import com.panwear.watch.util.isPreviewableText
 fun PreviewScreen(
     item: PanItem,
     onBack: () -> Unit,
-    onSendToPhone: () -> Unit,
     vm: PreviewViewModel = hiltViewModel(),
 ) {
     val listState = rememberScalingLazyListState()
@@ -59,10 +58,10 @@ fun PreviewScreen(
             }
             when (item.category) {
                 PanCategory.IMAGE -> item { ImagePreview(item) }
-                PanCategory.VIDEO -> item { UnsupportedPane("视频", "手表端暂不支持视频播放，仅展示元信息", onSendToPhone) }
+                PanCategory.VIDEO -> item { UnsupportedPane("视频", "手表端暂不支持在线播放，可下载后用本地播放器打开", onDownload = { vm.download(item) }) }
                 else -> {
                     if (isPreviewableText(item)) item { TextPreview(vm) }
-                    else item { UnsupportedPane("文档 / PDF", "请在手机上打开查看", onSendToPhone) }
+                    else item { UnsupportedPane("文档 / PDF", "可在手表上下载原文件查看", onDownload = { vm.download(item) }) }
                 }
             }
         }
@@ -114,12 +113,12 @@ private fun TextPreview(vm: PreviewViewModel) {
 }
 
 @Composable
-private fun UnsupportedPane(kind: String, hint: String, onSendToPhone: () -> Unit) {
+private fun UnsupportedPane(kind: String, hint: String, onDownload: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(12.dp)) {
         Text("$kind 无法在此查看", style = MaterialTheme.typography.titleMedium, color = Coral)
         Text(hint, style = MaterialTheme.typography.bodySmall, color = TextMuted)
         Spacer(Modifier.height(8.dp))
-        PanChip("发送到手机查看", selected = true, onClick = onSendToPhone)
+        PanChip("下载到手表", selected = true, onClick = onDownload)
     }
 }
 

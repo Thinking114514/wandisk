@@ -24,7 +24,7 @@ object BaiduErrorMapper {
         -9 -> BaiduApiException(-9, httpStatus, raw, ErrorAction.NONE, "文件或目录不存在，可能已被删除或移动", false)
         2 -> BaiduApiException(2, httpStatus, raw, ErrorAction.RETRY, "请求参数错误，请刷新后重试", false)
         -62 -> BaiduApiException(-62, httpStatus, raw, ErrorAction.VERIFY, "触发验证码校验，请到手机百度网盘完成验证后再试", false)
-        31045, 31066 -> BaiduApiException(errno, httpStatus, raw, ErrorAction.LOGIN, "账号触发风控，请稍后重试或在手机端重新登录", false)
+        31045, 31066 -> BaiduApiException(errno, httpStatus, raw, ErrorAction.LOGIN, "账号触发风控，请稍后重试，必要时退出登录后重新授权", false)
         -1 -> BaiduApiException(-1, httpStatus, raw, ErrorAction.NONE, "账号权益已过期", false)
         -7 -> BaiduApiException(-7, httpStatus, raw, ErrorAction.NONE, "文件或目录名错误，或无权访问", false)
         -8 -> BaiduApiException(-8, httpStatus, raw, ErrorAction.NONE, "同名文件已存在", false)

@@ -62,7 +62,10 @@ sealed interface DeviceAuthState {
     data class Failed(val message: String, val canRetry: Boolean = true) : DeviceAuthState
 }
 
-enum class LoginMode { DEVICE_CODE, PHONE_PUSH }
+// 登录方式：手表独立完成，不依赖手机伴侣。
+// DEVICE_CODE —— openapi 设备码授权（在任意浏览器打开验证链接输入用户码）
+// WATCH_WEBVIEW —— 手表内置 WebView 直接登录百度账号，捕获 BDUSS/STOKEN
+enum class LoginMode { DEVICE_CODE, WATCH_WEBVIEW }
 
 sealed interface AuthSession {
     data object Anonymous : AuthSession

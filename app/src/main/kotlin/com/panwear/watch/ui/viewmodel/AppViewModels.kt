@@ -13,7 +13,6 @@ import com.panwear.watch.data.model.QuotaInfo
 import com.panwear.watch.data.model.UiError
 import com.panwear.watch.data.repository.PanRepository
 import com.panwear.watch.data.repository.PollOutcome
-import com.panwear.watch.data.wear.PhoneBridge
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -42,6 +41,8 @@ class AuthViewModel @Inject constructor(
     val messages = _messages.asSharedFlow()
 
     fun setLoginMode(mode: LoginMode) = viewModelScope.launch { settings.setLoginMode(mode) }
+
+    fun setUseMock(value: Boolean) = viewModelScope.launch { settings.setUseMock(value) }
 
     fun startDeviceCode() = viewModelScope.launch {
         _deviceState.value = DeviceAuthState.RequestingCode
@@ -142,14 +143,9 @@ data class SearchUiState(
 class SearchViewModel @Inject constructor(
     private val repository: PanRepository,
     private val settings: SettingsRepository,
-    private val phoneBridge: PhoneBridge,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
-
-    init {
-        viewModelScope.launch { phoneBridge.searchQueries.collect { search(it) } }
-    }
 
     fun setQuery(q: String) { _state.value = _state.value.copy(query = q) }
     fun search(q: String) = viewModelScope.launch {
@@ -159,8 +155,6 @@ class SearchViewModel @Inject constructor(
             .onSuccess { _state.value = _state.value.copy(items = it.items, isLoading = false) }
             .onFailure { _state.value = _state.value.copy(isLoading = false, error = com.panwear.watch.data.remote.BaiduErrorMapper.toUi(it)) }
     }
-
-    fun requestFromPhone() = viewModelScope.launch { phoneBridge.requestSearchFromPhone() }
 
     fun consumePending() = viewModelScope.launch {
         val pending = settings.settings.first().pendingSearch
@@ -203,14 +197,5 @@ class SettingsViewModel @Inject constructor(
     fun logout() = viewModelScope.launch { repository.logout() }
     fun clearCache() {
         // Coil 磁盘缓存由 Application 生命周期管理，这里仅清 Room 索引（见 Screen 的 fileIndexDao 清理）。
-    }
-}
-
-@HiltViewModel
-class PhoneViewModel @Inject constructor(
-    private val phoneBridge: PhoneBridge,
-) : ViewModel() {
-    fun sendToPhone(item: com.panwear.watch.data.model.PanItem) = viewModelScope.launch {
-        phoneBridge.sendToPhoneOpenFile(item.fsId, item.name, item.path)
     }
 }

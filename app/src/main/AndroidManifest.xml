@@ -21,7 +21,7 @@
         android:theme="@style/Theme.PanWear"
         android:usesCleartextTraffic="false">
 
-        <uses-library android:name="com.google.android.wearable" android:required="false" />
+        <!-- 手表完全独立运行：不依赖 Google 服务（com.google.android.wearable 共享库）与手机伴侣 App -->
 
         <activity
             android:name=".MainActivity"
@@ -35,16 +35,10 @@
             </intent-filter>
         </activity>
 
-        <service
-            android:name=".data.wear.DataLayerListenerService"
-            android:exported="true"
-            tools:ignore="ExportedService">
-            <intent-filter>
-                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
-                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
-                <data android:scheme="wear" android:host="*" android:pathPrefix="/baidu" />
-            </intent-filter>
-        </service>
+        <activity
+            android:name=".ui.login.WatchWebLoginActivity"
+            android:exported="false"
+            android:theme="@style/Theme.PanWear" />
 
         <provider
             android:name="androidx.startup.InitializationProvider"
