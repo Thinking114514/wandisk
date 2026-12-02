@@ -67,20 +67,22 @@ fun SettingsScreen(
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { SectionTitle("数据源") }
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("体验模式（Mock）", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE))
-                    SplitToggleChip(checked = state.useMock, onCheckedChange = vm::setUseMock, modifier = Modifier.width(120.dp))
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    Text("体验模式（Mock）", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
+                    Spacer(Modifier.height(4.dp))
+                    SplitToggleChip(checked = state.useMock, onCheckedChange = vm::setUseMock, onLabel = "开启", offLabel = "关闭", modifier = Modifier.fillMaxWidth())
                 }
             }
             item { SectionTitle("登录") }
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("登录方式", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE))
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    Text("登录方式", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
+                    Spacer(Modifier.height(4.dp))
                     SplitToggleChip(
                         checked = state.loginMode == LoginMode.DEVICE_CODE,
                         onCheckedChange = { vm.setLoginMode(if (it) LoginMode.DEVICE_CODE else LoginMode.WATCH_WEBVIEW) },
                         onLabel = "设备码", offLabel = "手表登录",
-                        modifier = Modifier.width(140.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -95,14 +97,16 @@ fun SettingsScreen(
             }
             item { SectionTitle("传输") }
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("并发数", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE))
-                    SplitToggleChip(checked = state.concurrency == 2, onCheckedChange = { vm.setConcurrency(if (it) 2 else 1) }, onLabel = "2", offLabel = "1", modifier = Modifier.width(100.dp))
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    Text("并发数", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
+                    Spacer(Modifier.height(4.dp))
+                    SplitToggleChip(checked = state.concurrency == 2, onCheckedChange = { vm.setConcurrency(if (it) 2 else 1) }, onLabel = "2 个", offLabel = "1 个", modifier = Modifier.fillMaxWidth())
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("分片大小", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE))
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    Text("分片大小", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
+                    Spacer(Modifier.height(4.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         PanChip("1M", selected = state.chunkSizeMb == 1) { vm.setChunkSizeMb(1) }
                         PanChip("4M", selected = state.chunkSizeMb == 4) { vm.setChunkSizeMb(4) }
@@ -113,7 +117,7 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.2.5（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.2.6（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())

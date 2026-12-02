@@ -1,5 +1,6 @@
 package com.panwear.watch.ui.screens
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,7 +65,7 @@ fun HomeScreen(
                 MenuCard("最近", "打开记录", Sky, Modifier.weight(1f)) { onRecents() }
             } }
             item { Row(Modifier.fillMaxWidth()) {
-                MenuCard("回收站", "恢复 / 彻底删除", Coral, Modifier.weight(1f)) { onTrash() }
+                MenuCard("回收站", "恢复 / 删除", Coral, Modifier.weight(1f)) { onTrash() }
                 Spacer(Modifier.width(8.dp))
                 MenuCard("容量", "空间使用", Lime, Modifier.weight(1f)) { onCapacity() }
             } }
@@ -114,8 +115,8 @@ private fun vipLabel(v: VipLevel) = when (v) {
 private fun MenuCard(title: String, subtitle: String, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
         }
     }
 }

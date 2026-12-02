@@ -1,6 +1,9 @@
 package com.panwear.watch.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,6 +31,7 @@ import com.panwear.watch.ui.components.PanListItem
 import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.viewmodel.TrashViewModel
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TrashScreen(
     onBack: () -> Unit,
@@ -49,7 +53,11 @@ fun TrashScreen(
             }
             if (state.selection.isNotEmpty()) {
                 item {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         PanChip("恢复已选", selected = true) { vm.restoreSelected() }
                         PanChip("彻底删除") { confirmPurge = true }
                         PanChip("取消") { state.selection.forEach { vm.toggleSelect(it) } }

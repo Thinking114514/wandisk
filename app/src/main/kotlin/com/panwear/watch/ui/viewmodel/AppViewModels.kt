@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -38,12 +39,18 @@ class AuthViewModel @Inject constructor(
     val session: StateFlow<AuthSession> = tokenStore.session
     // Lazily：登录页不常驻时不必提前拉起 DataStore 读盘。
     val settingsFlow = settings.settings.stateIn(viewModelScope, SharingStarted.Lazily, com.panwear.watch.data.local.PanSettings())
+    // 免责声明：null = 尚未从 DataStore 加载完成（不显示弹窗，避免占位值闪窗）；false = 需要展示；true = 已同意。
+    val disclaimerAccepted: StateFlow<Boolean?> = settings.settings
+        .map { it.disclaimerAccepted as Boolean? }
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
     private val _deviceState = MutableStateFlow<DeviceAuthState>(DeviceAuthState.Idle)
     val deviceState: StateFlow<DeviceAuthState> = _deviceState.asStateFlow()
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages = _messages.asSharedFlow()
 
     fun setLoginMode(mode: LoginMode) = viewModelScope.launch { settings.setLoginMode(mode) }
+
+    fun acceptDisclaimer() = viewModelScope.launch { settings.setDisclaimerAccepted() }
 
     fun setUseMock(value: Boolean) = viewModelScope.launch { settings.setUseMock(value) }
 

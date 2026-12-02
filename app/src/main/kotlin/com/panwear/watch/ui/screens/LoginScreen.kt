@@ -89,6 +89,25 @@ fun LoginScreen(
             }
         }
     }
+
+    // 首次启动免责声明：disclaimerAccepted 为 null 表示尚未加载完成，不弹窗避免闪烁。
+    val disclaimerAccepted by vm.disclaimerAccepted.collectAsStateWithLifecycle()
+    if (disclaimerAccepted == false) {
+        androidx.wear.compose.material3.AlertDialog(
+            visible = true,
+            onDismissRequest = { /* 必须点确认才可继续，不支持滑动关闭 */ },
+            confirmButton = {
+                Button(onClick = { vm.acceptDisclaimer() }) { Text("我已阅读并同意") }
+            },
+            title = { Text("免责声明") },
+            text = {
+                Text(
+                    "本应用为第三方网盘客户端，与百度官方无关。使用需自行登录个人账号，凭证仅加密存储在本机；网盘接口非官方开放，随时可能失效或触发账号风控。本应用仅供个人学习与合规使用，请勿用于任何违法用途，使用产生的一切风险与后果由使用者自行承担。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+        )
+    }
 }
 
 @Composable

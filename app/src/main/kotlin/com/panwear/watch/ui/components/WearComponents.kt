@@ -184,6 +184,7 @@ fun PanListItem(
                 Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
                 Text(itemSubtitle(item), style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
             }
+            Spacer(Modifier.size(6.dp))
             if (selected) {
                 Text("✓", color = Lime, style = MaterialTheme.typography.titleMedium)
             } else if (item.isDir) {
