@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,6 +22,10 @@ import javax.inject.Singleton
 class TokenStore @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
+    private val ioScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+    )
+
     // 加密存储失败（个别机型/手表密钥库异常）时降级为普通存储，绝不因凭证存储崩溃。
     private val prefs: SharedPreferences by lazy {
         runCatching {
@@ -39,8 +44,18 @@ class TokenStore @Inject constructor(
         }
     }
 
-    private val _session = MutableStateFlow<AuthSession>(readSession())
+    // 会话初始为未登录，异步从加密存储加载。
+    // 关键性能点：Keystore + EncryptedSharedPreferences 初始化较慢（手表上可达数百毫秒），
+    // 绝不能在主线程触发（此前在构造器同步 readSession()，冷启动首个页面即卡顿）。
+    private val _session = MutableStateFlow<AuthSession>(AuthSession.Anonymous)
     val session: StateFlow<AuthSession> = _session.asStateFlow()
+
+    init {
+        ioScope.launch {
+            val loaded = runCatching { readSession() }.getOrDefault(AuthSession.Anonymous)
+            _session.value = loaded
+        }
+    }
 
     private fun readSession(): AuthSession {
         val mode = prefs.getString(KEY_MODE, null)
@@ -81,7 +96,8 @@ class TokenStore @Inject constructor(
             .putInt(KEY_VIP, vip.ordinal)
             .remove(KEY_ACCESS).remove(KEY_REFRESH).remove(KEY_EXPIRES)
             .apply()
-        _session.value = readSession()
+        // 内存直接构造会话，避免在调用线程（通常主线程）同步读加密存储。
+        _session.value = AuthSession.Cookie(bduss, stoken, displayName, vip)
     }
 
     fun saveOAuth(accessToken: String, refreshToken: String, expiresInSeconds: Long, displayName: String? = null, vip: VipLevel = VipLevel.UNKNOWN) {
@@ -95,7 +111,7 @@ class TokenStore @Inject constructor(
             .putInt(KEY_VIP, vip.ordinal)
             .remove(KEY_BDUSS).remove(KEY_STOKEN)
             .apply()
-        _session.value = readSession()
+        _session.value = AuthSession.OAuth(accessToken, refreshToken, expires, displayName, vip)
     }
 
     fun updateOAuth(accessToken: String, refreshToken: String, expiresInSeconds: Long) {
@@ -106,7 +122,11 @@ class TokenStore @Inject constructor(
 
     fun updateProfile(displayName: String?, vip: VipLevel) {
         prefs.edit().putString(KEY_DISPLAY_NAME, displayName).putInt(KEY_VIP, vip.ordinal).apply()
-        _session.value = readSession()
+        _session.value = when (val cur = _session.value) {
+            is AuthSession.Cookie -> cur.copy(displayName = displayName, vipLevel = vip)
+            is AuthSession.OAuth -> cur.copy(displayName = displayName, vipLevel = vip)
+            else -> cur
+        }
     }
 
     fun cookieHeader(): String? {

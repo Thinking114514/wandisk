@@ -17,7 +17,9 @@ import javax.inject.Inject
 @HiltAndroidApp
 class PanWearApplication : Application(), Configuration.Provider, ImageLoaderFactory {
     @Inject lateinit var workerFactory: HiltWorkerFactory
-    @Inject lateinit var imageLoader: ImageLoader
+
+    // 懒加载：避免冷启动时在主线程同步构建 Coil 缓存（此前是启动卡顿源之一）。
+    @Inject lateinit var imageLoader: dagger.Lazy<ImageLoader>
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
@@ -25,7 +27,7 @@ class PanWearApplication : Application(), Configuration.Provider, ImageLoaderFac
             .setMaxSchedulerLimit(2)
             .build()
 
-    override fun newImageLoader(): ImageLoader = imageLoader
+    override fun newImageLoader(): ImageLoader = imageLoader.get()
 
     override fun onCreate() {
         super.onCreate()

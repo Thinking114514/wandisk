@@ -17,25 +17,26 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import com.panwear.watch.data.local.TokenStore
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
 
 /**
- * 手表独立登录（v2）：使用百度官方「手机版登录页」，
- * 原生支持 手机号 + 短信验证码 登录（也支持账号密码）。
+ * 手表独立登录（v3）：百度官方「手机版登录页」，支持 手机号+短信验证码 / 账号密码。
  * 登录成功后从 Cookie 捕获 BDUSS / STOKEN 加密保存，全程无需手机伴侣 App。
  *
- * 健壮性设计（修复旧版"闪一下就退出"）：
- *  - WebView 初始化失败 / 页面加载失败 / 渲染进程崩溃时，错误原因直接显示在页面上，
- *    不再静默关闭；同时写入 filesDir/crash.txt 便于反馈。
- *  - 登录成功才自动关闭（延迟 1.5s 让用户看到成功提示）。
- *  - 手表屏幕小：按手机版页面渲染，输入手机号 / 短信验证码即可完成登录。
+ * v3 健壮性：
+ *  - 全生命周期写 filesDir/weblogin_log.txt（设置页可查看），任何异常路径可定位；
+ *  - WebView 初始化 / loadUrl / 渲染进程崩溃 / 页面加载错误全部捕获并**在页面上显示原因**；
+ *  - 渲染进程崩溃时把死亡的 WebView 移出视图树（不移除会触发框架级崩溃）；
+ *  - 仅登录成功才自动关闭，其余情况一律停留并显示错误 + 重试按钮。
  */
 @AndroidEntryPoint
 class WatchWebLoginActivity : ComponentActivity() {
@@ -47,15 +48,22 @@ class WatchWebLoginActivity : ComponentActivity() {
     private lateinit var root: LinearLayout
     private lateinit var progressBar: ProgressBar
     private lateinit var statusView: TextView
+    private val logFormat = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
+
+    private fun log(msg: String) {
+        runCatching {
+            File(filesDir, "weblogin_log.txt")
+                .appendText("${logFormat.format(Date())} $msg\n")
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        log("onCreate savedInstanceState=${savedInstanceState != null}")
 
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        progressBar = ProgressBar(this).apply {
-            visibility = ViewGroup.GONE
-        }
+        progressBar = ProgressBar(this).apply { visibility = ViewGroup.GONE }
         statusView = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 12f
@@ -70,32 +78,37 @@ class WatchWebLoginActivity : ComponentActivity() {
         ))
 
         if (savedInstanceState != null && savedInstanceState.getBoolean(KEY_SAVED, false)) {
-            // 上一次会话已经保存过凭证，避免重复捕获直接返回。
+            log("上次会话已保存凭证，直接返回")
             finish()
             return
         }
 
         val created = runCatching { createWebView() }
         if (created.isFailure) {
+            log("WebView 创建失败: ${created.exceptionOrNull()}")
             showFatal("WebView 初始化失败", created.exceptionOrNull())
             return
         }
+        log("WebView 创建成功")
         setContentView(root)
 
-        try {
-            CookieManager.getInstance().setAcceptCookie(true)
-        } catch (_: Throwable) { }
+        runCatching { CookieManager.getInstance().setAcceptCookie(true) }
+            .onFailure { log("setAcceptCookie 失败: ${it.message}") }
 
-        web?.loadUrl(LOGIN_URL)
+        val loadResult = runCatching { web?.loadUrl(LOGIN_URL) }
+        if (loadResult.isFailure) {
+            log("loadUrl 失败: ${loadResult.exceptionOrNull()}")
+            showFatal("登录页加载调用失败", loadResult.exceptionOrNull())
+        } else {
+            log("loadUrl($LOGIN_URL) 已发起")
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(): WebView {
         val ctx = this
         val w = WebView(ctx)
-        try {
-            CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
-        } catch (_: Throwable) { }
+        runCatching { CookieManager.getInstance().setAcceptThirdPartyCookies(w, true) }
         w.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -108,25 +121,28 @@ class WatchWebLoginActivity : ComponentActivity() {
         }
         w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                // 只允许百度系域名，防止跳出到任意页面。
                 val host = request.url.host ?: return true
-                return !host.endsWith("baidu.com")
+                val blocked = !host.endsWith("baidu.com")
+                log("shouldOverrideUrlLoading host=$host blocked=$blocked")
+                return blocked
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
+                log("onPageFinished url=$url")
                 progressBar.visibility = ViewGroup.GONE
-                tryCaptureCredentials()
+                tryCaptureCredentials("onPageFinished")
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 super.doUpdateVisitedHistory(view, url, isReload)
-                // 登录跳转可能不触发 onPageFinished，这里兜底再查一次 Cookie。
-                tryCaptureCredentials()
+                log("doUpdateVisitedHistory url=$url reload=$isReload")
+                tryCaptureCredentials("history")
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 super.onReceivedError(view, request, error)
+                log("onReceivedError main=${request.isForMainFrame} code=${error.errorCode} desc=${error.description}")
                 if (request.isForMainFrame) {
                     showFatal("页面加载失败", RuntimeException("code=${error.errorCode} desc=${error.description} url=${request.url}"))
                 }
@@ -134,14 +150,17 @@ class WatchWebLoginActivity : ComponentActivity() {
 
             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: android.webkit.WebResourceResponse) {
                 super.onReceivedHttpError(view, request, errorResponse)
+                log("onReceivedHttpError main=${request.isForMainFrame} status=${errorResponse.statusCode}")
                 if (request.isForMainFrame) {
-                    statusView.text = "登录页返回 HTTP ${errorResponse.statusCode}，请重试。"
+                    statusView.text = "登录页返回 HTTP ${errorResponse.statusCode}，请点下方「重试」。"
                 }
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                // 手表低端 WebView 渲染进程可能被杀：记日志并提示，不闪退。
-                showFatal("登录页渲染进程崩溃", RuntimeException("renderProcessGone detail=$detail"))
+                log("onRenderProcessGone detail=$detail")
+                // 必须把死亡的 WebView 移出视图树，否则框架绘制死视图会直接崩溃。
+                runCatching { (view.parent as? ViewGroup)?.removeView(view) }
+                showFatal("登录页渲染进程被系统终止", RuntimeException("renderProcessGone"))
                 return true
             }
         }
@@ -163,24 +182,42 @@ class WatchWebLoginActivity : ComponentActivity() {
         outState.putBoolean(KEY_SAVED, saved)
     }
 
+    override fun onDestroy() {
+        web?.apply {
+            runCatching { stopLoading() }
+            runCatching { destroy() }
+        }
+        web = null
+        super.onDestroy()
+    }
+
     /** 页面每次加载完成后检查 Cookie，出现 BDUSS 即视为登录成功。 */
-    private fun tryCaptureCredentials() {
+    private fun tryCaptureCredentials(from: String) {
         if (saved) return
         val cookie = runCatching {
             CookieManager.getInstance().getCookie("https://pan.baidu.com/")
-        }.getOrNull() ?: return
-        val bduss = cookie.param("BDUSS") ?: return
+        }.onFailure { log("getCookie 失败($from): ${it.message}") }.getOrNull() ?: return
+        val bduss = cookie.param("BDUSS")
+        if (bduss == null) {
+            if (from == "onPageFinished") {
+                val names = cookie.split(";").mapNotNull { it.trim().substringBefore('=').takeIf { k -> k.isNotBlank() } }
+                log("未捕获 BDUSS($from)，现有 Cookie 键: $names")
+            }
+            return
+        }
         val stoken = cookie.param("STOKEN")
+        log("捕获 BDUSS($from) len=${bduss.length} stoken=${stoken != null}")
         saved = true
         runCatching { tokenStore.saveCookie(bduss, stoken) }
             .onSuccess {
+                log("凭证已加密保存，1.5s 后返回")
                 statusView.text = "✅ 登录成功，凭证已加密保存，正在返回…"
                 Toast.makeText(this, "登录成功", Toast.LENGTH_SHORT).show()
-                // 稍作停留让用户看到成功提示，再回登录页（登录页会自动进入主页）。
                 Handler(Looper.getMainLooper()).postDelayed({ finish() }, 1500)
             }
             .onFailure { e ->
                 saved = false
+                log("保存凭证失败: $e")
                 showFatal("凭证保存失败", e)
             }
     }
@@ -190,17 +227,13 @@ class WatchWebLoginActivity : ComponentActivity() {
             append(title)
             append("\n")
             append(e?.message ?: e?.toString() ?: "未知错误")
-            append("\n\n请截图反馈开发者；详细堆栈已写入 crash.txt。")
+            append("\n\n可到「设置 → 关于」查看登录日志定位原因。")
         }
+        log("FATAL: $title / ${e?.message}")
         statusView.text = msg
-        runCatching {
-            File(filesDir, "crash.txt").appendText("[WatchWebLogin] $msg\n" +
-                (e?.stackTraceToString()?.take(1500) ?: "") + "\n\n")
-        }
         Toast.makeText(this, title, Toast.LENGTH_LONG).show()
 
         if (web == null) {
-            // WebView 都没建出来，给一个重试按钮兜底。
             val retry = Button(this).apply {
                 text = "重试"
                 setOnClickListener { recreate() }

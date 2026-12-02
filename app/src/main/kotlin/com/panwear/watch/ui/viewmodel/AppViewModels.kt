@@ -36,7 +36,8 @@ class AuthViewModel @Inject constructor(
     private val settings: SettingsRepository,
 ) : ViewModel() {
     val session: StateFlow<AuthSession> = tokenStore.session
-    val settingsFlow = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, com.panwear.watch.data.local.PanSettings())
+    // Lazily：登录页不常驻时不必提前拉起 DataStore 读盘。
+    val settingsFlow = settings.settings.stateIn(viewModelScope, SharingStarted.Lazily, com.panwear.watch.data.local.PanSettings())
     private val _deviceState = MutableStateFlow<DeviceAuthState>(DeviceAuthState.Idle)
     val deviceState: StateFlow<DeviceAuthState> = _deviceState.asStateFlow()
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -195,7 +196,7 @@ class SettingsViewModel @Inject constructor(
             useMock = s.useMock, loginMode = s.loginMode, concurrency = s.concurrency,
             chunkSizeMb = s.chunkSizeMb, isLoggedIn = session !is AuthSession.Anonymous,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
+    }.stateIn(viewModelScope, SharingStarted.Lazily, SettingsUiState())
 
     fun setUseMock(v: Boolean) = viewModelScope.launch { settings.setUseMock(v) }
     fun setLoginMode(m: LoginMode) = viewModelScope.launch { settings.setLoginMode(m) }
