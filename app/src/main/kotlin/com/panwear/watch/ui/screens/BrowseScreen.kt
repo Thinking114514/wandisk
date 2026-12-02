@@ -53,6 +53,7 @@ fun BrowseScreen(
     onBack: () -> Unit,
     onOpenDir: (String) -> Unit,
     onPreview: (PanItem) -> Unit,
+    onSearch: () -> Unit = {},
     vm: BrowseViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -99,6 +100,7 @@ fun BrowseScreen(
                     )
                     // FlowRow：一行放不下自动换行，修复圆形表盘上药丸互相重叠/越界的问题。
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PanChip("搜索", selected = true, onClick = onSearch)
                         PanChip("名称", selected = state.sortBy == "name") { vm.setSort("name") }
                         PanChip("时间", selected = state.sortBy == "time") { vm.setSort("time") }
                         PanChip("大小", selected = state.sortBy == "size") { vm.setSort("size") }

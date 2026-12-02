@@ -56,6 +56,7 @@ fun PanNavHost(navController: NavHostController) {
                 onBack = { navController.popBackStack() },
                 onOpenDir = { navController.navigate(Routes.browse(it)) },
                 onPreview = { navController.navigate(Routes.preview(it.fsId, it.name, it.path, it.isDir, it.category.name, it.size)) },
+                onSearch = { navController.navigate(Routes.SEARCH) },
             )
         }
         composable(
