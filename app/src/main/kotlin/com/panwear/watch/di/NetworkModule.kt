@@ -31,7 +31,10 @@ object NetworkModule {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
-        .addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
+        // 日志仅 debug 构建开启；release 下 BASIC 级日志会带来持续的字符串拼接与 IO 开销。
+        .addInterceptor(HttpLoggingInterceptor().apply {
+            level = if (com.panwear.watch.BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
+        })
         .addInterceptor { chain ->
             val req = chain.request()
             val host = req.url.host

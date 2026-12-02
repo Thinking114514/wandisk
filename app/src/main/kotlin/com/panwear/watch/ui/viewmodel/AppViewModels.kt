@@ -14,6 +14,8 @@ import com.panwear.watch.data.model.UiError
 import com.panwear.watch.data.repository.PanRepository
 import com.panwear.watch.data.repository.PollOutcome
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,8 +120,13 @@ class HomeViewModel @Inject constructor(
     fun refresh() = viewModelScope.launch {
         _state.value = _state.value.copy(isLoading = true, error = null)
         runCatching {
-            val quota = repository.quota()
-            val account = repository.account()
+            // 容量与账号信息并行请求，避免首页头部串行等待两次网络往返。
+            coroutineScope {
+                val quota = async { repository.quota() }
+                val account = async { repository.account() }
+                quota.await() to account.await()
+            }
+        }.onSuccess { (quota, account) ->
             _state.value = _state.value.copy(isLoading = false, quota = quota, account = account)
         }.onFailure {
             _state.value = _state.value.copy(isLoading = false, error = com.panwear.watch.data.remote.BaiduErrorMapper.toUi(it))

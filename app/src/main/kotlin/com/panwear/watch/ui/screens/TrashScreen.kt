@@ -59,7 +59,7 @@ fun TrashScreen(
             when {
                 state.isLoading && state.items.isEmpty() -> item { LoadingState() }
                 state.items.isEmpty() -> item { EmptyState("回收站为空") }
-                else -> items(state.items.size) { i ->
+                else -> items(state.items.size, key = { state.items[it].fsId }) { i ->
                     val it = state.items[i]
                     PanListItem(item = it, selected = it.fsId in state.selection, onClick = { vm.toggleSelect(it.fsId) }, onLongClick = { vm.toggleSelect(it.fsId) }, modifier = Modifier.padding(horizontal = 6.dp))
                 }

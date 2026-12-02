@@ -49,18 +49,32 @@ class TransferWorker @AssistedInject constructor(
         }
     }
 
+    /** 数据库写入节流：进度至少间隔 500ms 才落库一次，避免 Room Flow 高频触发整页重组。 */
+    private var lastDbWrite = 0L
+    private suspend fun throttledUpdate(id: Long, done: Long, status: String, speed: Long, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastDbWrite < 500) return
+        dao.update(id, done, status, speed, null)
+        lastDbWrite = now
+    }
+
+    /** 暂停/取消检查随节流一起做，不再每读一个 chunk 查一次库。 */
+    private suspend fun checkPaused(id: Long): Boolean {
+        val s = dao.get(id)?.status
+        return s == TransferStatus.PAUSED.name || s == TransferStatus.CANCELLED.name
+    }
+
     private suspend fun runSimulation(task: com.panwear.watch.data.local.TransferEntity) {
         var done = task.bytesDone
         val total = task.totalBytes.coerceAtLeast(1)
         setForegroundAsync(TransferNotifications.foregroundInfo(applicationContext, task.id, task.displayName, 0))
         while (coroutineContext.isActive && done < total) {
-            delay(120)
+            delay(200)
             done = (done + total / 50 + 65536).coerceAtMost(total)
             val pct = (done * 100 / total).toInt()
-            dao.update(task.id, done, TransferStatus.RUNNING.name, total / 5, null)
+            throttledUpdate(task.id, done, TransferStatus.RUNNING.name, total / 5)
             setProgress(workDataOf("progress" to pct))
-            val current = dao.get(task.id)
-            if (current?.status == TransferStatus.PAUSED.name || current?.status == TransferStatus.CANCELLED.name) return
+            if (checkPaused(task.id)) return
         }
         dao.update(task.id, total, TransferStatus.COMPLETED.name, 0, null)
     }
@@ -78,26 +92,24 @@ class TransferWorker @AssistedInject constructor(
         body.source().use { src ->
             val chunk = Buffer()
             var bytes = offset
-            var lastUpdate = 0L
             var sample = bytes
             var sampleAt = System.currentTimeMillis()
             while (coroutineContext.isActive) {
-                val read = src.read(chunk, 65536L)
+                val read = src.read(chunk, 262144L)
                 if (read == -1L) break
                 val data = chunk.readByteArray()
                 raf.write(data, 0, data.size)
                 bytes += data.size
                 val now = System.currentTimeMillis()
-                if (now - lastUpdate >= 500) {
+                if (now - lastDbWrite >= 500) {
                     val speed = if (now > sampleAt) (bytes - sample) * 1000 / (now - sampleAt) else 0
-                    dao.update(task.id, bytes, TransferStatus.RUNNING.name, speed, null)
+                    throttledUpdate(task.id, bytes, TransferStatus.RUNNING.name, speed)
                     setProgress(workDataOf("progress" to (bytes * 100 / task.totalBytes.coerceAtLeast(1)).toInt()))
-                    lastUpdate = now
                     sample = bytes
                     sampleAt = now
+                    // 暂停/取消检查随节流一起执行，不再每个 chunk 查库。
+                    if (checkPaused(task.id)) return
                 }
-                val current = dao.get(task.id)
-                if (current?.status == TransferStatus.PAUSED.name || current?.status == TransferStatus.CANCELLED.name) return
             }
         }
         raf.close()
@@ -142,10 +154,10 @@ class TransferWorker @AssistedInject constructor(
                 api.uploadChunk(BaiduConstants.PCS_BASE + "/rest/2.0/pcs/superfile2", form, chunk)
                 uploaded += read
                 partSeq += 1
-                dao.update(task.id, uploaded, TransferStatus.RUNNING.name, 0, null)
+                throttledUpdate(task.id, uploaded, TransferStatus.RUNNING.name, 0)
                 setProgress(workDataOf("progress" to (uploaded * 100 / total).toInt()))
-                val current = dao.get(task.id)
-                if (current?.status == TransferStatus.PAUSED.name || current?.status == TransferStatus.CANCELLED.name) return
+                if (System.currentTimeMillis() - lastDbWrite < 100) continue
+                if (checkPaused(task.id)) return
             }
         } ?: throw IllegalStateException("无法读取源文件")
 

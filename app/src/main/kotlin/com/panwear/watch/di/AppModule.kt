@@ -50,5 +50,8 @@ object ImageModule {
             .diskCache {
                 DiskCache.Builder().directory(context.cacheDir.resolve("coil_cache")).maxSizeBytes(64 * 1024 * 1024).build()
             }
+            // 手表低色深屏 + 内存紧张：RGB_565 占用减半，减少 GC；淡入时间短，避免列表滚动闪烁。
+            .allowRgb565(true)
+            .crossfade(120)
             .build()
 }

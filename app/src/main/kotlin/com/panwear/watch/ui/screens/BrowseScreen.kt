@@ -113,7 +113,8 @@ fun BrowseScreen(
             } else if (state.items.isEmpty()) {
                 item { com.panwear.watch.ui.components.EmptyState("此目录为空") }
             } else {
-                items(state.items.size) { i ->
+                // key 用 fsId：滑动/翻页时只重组变化的行，避免整页无效重组（列表卡顿主因之一）。
+                items(state.items.size, key = { state.items[it].fsId }) { i ->
                     val it = state.items[i]
                     PanListItem(
                         item = it,

@@ -58,7 +58,7 @@ fun SearchScreen(
                 state.isLoading -> item { LoadingState("搜索中…") }
                 state.error != null -> item { ErrorState((state.error?.message ?: "出错了"), onRetry = { vm.search(state.query) }) }
                 state.items.isEmpty() && state.query.isNotBlank() -> item { EmptyState("没有找到匹配项") }
-                else -> items(state.items.size) { i ->
+                else -> items(state.items.size, key = { state.items[it].fsId }) { i ->
                     val it = state.items[i]
                     PanListItem(item = it, onClick = { onOpenItem(it) }, modifier = Modifier.padding(horizontal = 6.dp))
                 }
