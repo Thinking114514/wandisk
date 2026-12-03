@@ -48,7 +48,7 @@ fun PreviewScreen(
     val listState = rememberScalingLazyListState()
     LaunchedEffect(item) { if (isPreviewableText(item)) vm.loadText(item) }
 
-    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
+    ScreenScaffold(scrollState = listState) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -64,6 +64,7 @@ fun PreviewScreen(
                     else item { UnsupportedPane("文档 / PDF", "可在手表上下载原文件查看", onDownload = { vm.download(item) }) }
                 }
             }
+            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
         }
     }
 }

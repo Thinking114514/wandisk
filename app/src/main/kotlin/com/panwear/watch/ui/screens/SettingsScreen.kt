@@ -70,7 +70,6 @@ fun SettingsScreen(
 
     ScreenScaffold(
         scrollState = listState,
-        edgeButton = { com.panwear.watch.ui.screens.EdgeBack(onBack) },
     ) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { SectionTitle("数据源") }
@@ -125,7 +124,7 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.3.0（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.3.1（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
@@ -150,15 +149,16 @@ fun SettingsScreen(
                     Text("BDUSS/STOKEN 等同登录态，请勿泄露。设备码模式的 SecretKey 若打包进 APK 无法保密，正式发布应改用服务端代理。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
             }
+            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
         }
     }
 }
 
-/** 统一返回按钮：底部居中的主题色大胶囊 + ← 箭头（各页面 edgeButton 槽复用）。 */
+/** 统一返回按钮：列表末尾的主题色大胶囊 + ← 箭头（滚到底部才出现）。 */
 @Composable
-fun EdgeBack(onBack: () -> Unit) {
+fun EdgeBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
     // 用应用主色 Lime，与全应用强调色（标题/选中态）保持一致。
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))

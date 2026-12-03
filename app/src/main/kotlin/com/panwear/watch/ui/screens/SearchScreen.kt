@@ -41,7 +41,7 @@ fun SearchScreen(
 
     LaunchedEffect(Unit) { vm.consumePending() }
 
-    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
+    ScreenScaffold(scrollState = listState) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -63,6 +63,7 @@ fun SearchScreen(
                     PanListItem(item = it, onClick = { onOpenItem(it) }, modifier = Modifier.padding(horizontal = 6.dp))
                 }
             }
+            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
         }
     }
 }

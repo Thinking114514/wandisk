@@ -43,7 +43,7 @@ fun TrashScreen(
 
     LaunchedEffect(Unit) { vm.load() }
 
-    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
+    ScreenScaffold(scrollState = listState) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -72,6 +72,7 @@ fun TrashScreen(
                     PanListItem(item = it, selected = it.fsId in state.selection, onClick = { vm.toggleSelect(it.fsId) }, onLongClick = { vm.toggleSelect(it.fsId) }, modifier = Modifier.padding(horizontal = 6.dp))
                 }
             }
+            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
         }
     }
 
