@@ -45,6 +45,12 @@ class RemotePanRepository @Inject constructor(
     }
 
     override suspend fun loginWithCookies(bduss: String, stoken: String?) {
+        // 真 BDUSS 是一长串字母数字（约 200+ 字符）。过短/含空白说明粘贴内容不对，
+        // 直接给出明确提示，避免"看起来登录了但主页报错"的困惑。
+        if (bduss.isBlank() || bduss.length < 32 || bduss.any { it.isWhitespace() || it == '"' || it == '\'' }) {
+            throw BaiduApiException(null, null, null, ErrorAction.LOGIN,
+                "BDUSS 无效：请在手机浏览器 Cookie 里复制 BDUSS 条目的 Value 值（一长串字母数字）", false)
+        }
         tokenStore.saveCookie(bduss, stoken, null)
         // 用一次轻量请求验证凭证有效性，失败即回滚。
         try {

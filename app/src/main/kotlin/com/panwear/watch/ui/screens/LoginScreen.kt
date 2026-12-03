@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,6 +33,13 @@ import com.panwear.watch.ui.theme.Coral
 import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.AuthViewModel
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * 登录页：手表完全独立登录，不依赖手机伴侣 App。
@@ -48,9 +58,14 @@ fun LoginScreen(
     val deviceState by vm.deviceState.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
     val pasteBduss = rememberRemoteInputLauncher("粘贴 BDUSS 或完整 Cookie") { raw ->
-        // 兼容多种粘贴内容：裸 BDUSS 值、"BDUSS=xxx;"、整段 Cookie（含 STOKEN）、甚至整条 URL。
-        vm.loginWithCookies(raw.parseCookieKey("BDUSS") ?: raw.trim(), raw.parseCookieKey("STOKEN"))
+        // 兼容多种粘贴内容：裸 BDUSS 值、"BDUSS=xxx;"、整段 Cookie（含 STOKEN）、
+        // Cookie-Editor 的 JSON 导出格式，甚至整条 URL。
+        val bduss = raw.parseCookieKey("BDUSS") ?: raw.parseJsonCookie("BDUSS") ?: raw.trim()
+        vm.loginWithCookies(bduss, raw.parseCookieKey("STOKEN") ?: raw.parseJsonCookie("STOKEN"))
     }
+    // 登录反馈：粘贴登录失败时此前完全静默，用户只能回主页看到报错，这里就地显示原因。
+    var loginFeedback by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { vm.messages.collect { loginFeedback = it } }
 
     // 仅在真正登录成功后自动进入主页。
     // 注意：绝不能把 settings.useMock 作为条件——settingsFlow 的初始占位值 useMock=true
@@ -82,6 +97,11 @@ fun LoginScreen(
                     onPaste = { pasteBduss() },
                     onMock = { vm.setUseMock(true); onBack() },
                 ) }
+            }
+            loginFeedback?.let { msg ->
+                item {
+                    Text(msg, style = MaterialTheme.typography.bodySmall, color = Coral, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+                }
             }
             item {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
@@ -167,3 +187,20 @@ private fun DeviceCodeSection(
 /** 从任意粘贴文本（裸值 / key=value / 整段 Cookie / URL）中抽取指定 Cookie 键的值。 */
 private fun String.parseCookieKey(key: String): String? =
     Regex("$key=([^;\\s\"'&]+)", RegexOption.IGNORE_CASE).find(this)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
+
+/** 兼容 Cookie-Editor「导出」的 JSON 格式：[{"name":"BDUSS","value":"..."},...] 或 {"cookies":[...]} */
+private fun String.parseJsonCookie(key: String): String? {
+    val t = trimStart()
+    if (!t.startsWith("[") && !t.startsWith("{")) return null
+    return runCatching {
+        val root = Json.parseToJsonElement(t)
+        val arr: JsonArray = when {
+            root is JsonArray -> root
+            root is JsonObject && root["cookies"] is JsonArray -> root["cookies"]!!.jsonArray
+            else -> return null
+        }
+        arr.firstOrNull { el ->
+            el is JsonObject && el["name"]?.jsonPrimitive?.contentOrNull?.equals(key, ignoreCase = true) == true
+        }?.jsonObject?.get("value")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+    }.getOrNull()
+}

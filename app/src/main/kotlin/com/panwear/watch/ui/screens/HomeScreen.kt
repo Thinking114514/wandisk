@@ -55,7 +55,7 @@ fun HomeScreen(
     val listState = rememberScalingLazyListState()
     ScreenScaffold(scrollState = listState) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
-            item { HomeHeader(state) }
+            item { HomeHeader(state, onLogin = onLogin, onRetry = { vm.refresh() }) }
             item { MenuCard("浏览文件", "查看我的网盘", Lime) { onBrowse("/") } }
             item { MenuCard("搜索", "手表键盘 / 语音", Sky) { onSearch() } }
             item { MenuCard("传输队列", "下载与上传", Coral) { onTransfers() } }
@@ -79,11 +79,11 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeHeader(state: HomeUiState) {
+private fun HomeHeader(state: HomeUiState, onLogin: () -> Unit, onRetry: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         when {
             state.isLoading -> LoadingState("正在读取容量…")
-            state.error != null -> ErrorState(state.error?.message ?: "出错了", onRetry = { }, onLogin = null)
+            state.error != null -> ErrorState(state.error?.message ?: "出错了", onRetry = onRetry, onLogin = onLogin)
             state.quota != null -> {
                 val q = state.quota
                 val ratio = q.usedRatio
