@@ -86,6 +86,11 @@ class AuthViewModel @Inject constructor(
 
     fun loginWithCookies(bduss: String, stoken: String?) = viewModelScope.launch {
         runCatching { repository.loginWithCookies(bduss, stoken) }
+            .onSuccess {
+                // 真实凭证验证通过 = 用户明确要用自己的网盘，自动退出体验模式，
+                // 否则登录成功后浏览页仍是内置演示数据，令人困惑（v1.5.4 用户反馈）。
+                settings.setUseMock(false)
+            }
             .onFailure { _messages.emit("登录失败：${it.message}") }
     }
 
