@@ -39,6 +39,7 @@ import com.panwear.watch.data.model.LoginMode
 import com.panwear.watch.ui.components.PanChip
 import com.panwear.watch.ui.components.SplitToggleChip
 import com.panwear.watch.ui.theme.Coral
+import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.SettingsViewModel
 
@@ -128,7 +129,7 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.3.2（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.3.3（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
@@ -159,30 +160,37 @@ fun SettingsScreen(
     }
 }
 
-/** 统一返回按钮：浅蓝宽胶囊 + 深藏青文字，贴屏幕底部（与用户参考截图一致）。 */
+/** 统一返回按钮：应用主色 Lime 宽胶囊 + 黑字，贴屏幕底部居中（形态与参考截图一致）。 */
 @Composable
 fun EdgeBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(BackBlue)
+            .background(Lime)
             .clickable(onClick = onBack)
             .padding(horizontal = 32.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("←", color = BackInk, style = MaterialTheme.typography.titleMedium)
+        Text("←", color = Color.Black, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.width(8.dp))
-        Text("返回", color = BackInk, style = MaterialTheme.typography.labelLarge)
+        Text("返回", color = Color.Black, style = MaterialTheme.typography.labelLarge)
     }
 }
 
-/** 贴底返回：列表滚动到底（或内容不满一屏）时，在屏幕底部悬浮显示返回胶囊。 */
+/** 贴底返回：列表真正滚动到底（或内容不满一屏）时，才在屏幕底部悬浮显示返回胶囊。 */
 @Composable
 fun BackOnEnd(listState: ScalingLazyListState, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val atEnd by remember {
         derivedStateOf {
             val info = listState.layoutInfo
-            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 1
+            val visible = info.visibleItemsInfo
+            if (visible.isEmpty()) return@derivedStateOf false
+            val last = visible.last()
+            // 两个条件缺一不可：
+            // 1) 可见末项确实是列表最后一项（缩放布局会把屏幕外的越界项也放进 visibleItemsInfo）；
+            // 2) 该项已实际完整进入视口（offset+size 不超过视口底边），排除还没滚到的预渲染项。
+            last.index >= info.totalItemsCount - 1 &&
+                (last.offset + last.size) <= info.viewportEndOffset + 1
         }
     }
     if (atEnd) {
@@ -191,10 +199,6 @@ fun BackOnEnd(listState: ScalingLazyListState, onBack: () -> Unit, modifier: Mod
         }
     }
 }
-
-/** 参考样式配色：浅蓝底 + 深藏青文字。 */
-private val BackBlue = Color(0xFFA8C8FF)
-private val BackInk = Color(0xFF00315F)
 
 /** 拼装完整诊断日志：版本/机型信息 + weblogin_log.txt 全文 + crash.txt 全文（各设上限）。 */
 private fun buildFullLog(context: android.content.Context): String {
