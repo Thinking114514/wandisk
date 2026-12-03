@@ -37,7 +37,6 @@ import com.panwear.watch.data.model.LoginMode
 import com.panwear.watch.ui.components.PanChip
 import com.panwear.watch.ui.components.SplitToggleChip
 import com.panwear.watch.ui.theme.Coral
-import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.SettingsViewModel
 
@@ -127,7 +126,7 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.3.4（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.3.5（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
@@ -158,22 +157,26 @@ fun SettingsScreen(
     }
 }
 
-/** 统一返回按钮：应用主色 Lime 宽胶囊 + 黑字，贴屏幕底部居中（形态与参考截图一致）。 */
+/** 统一返回按钮：浅蓝宽胶囊 + 深藏青文字，贴屏幕底部居中（与参考截图一致，全应用统一色）。 */
 @Composable
 fun EdgeBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(Lime)
+            .background(BackBlue)
             .clickable(onClick = onBack)
             .padding(horizontal = 32.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("←", color = Color.Black, style = MaterialTheme.typography.titleMedium)
+        Text("←", color = BackInk, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.width(8.dp))
-        Text("返回", color = Color.Black, style = MaterialTheme.typography.labelLarge)
+        Text("返回", color = BackInk, style = MaterialTheme.typography.labelLarge)
     }
 }
+
+/** 参考样式统一配色：浅蓝底 + 深藏青文字。 */
+private val BackBlue = Color(0xFFA8C8FF)
+private val BackInk = Color(0xFF00315F)
 
 /** 贴底返回：所有页面常驻屏幕底部（用户确认的样式），不随滚动消失。 */
 @Composable
