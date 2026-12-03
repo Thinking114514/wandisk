@@ -23,8 +23,8 @@ android {
         applicationId = "com.panwear.watch"
         minSdk = 30
         targetSdk = 35
-        versionCode = 30
-        versionName = "1.4.7"
+        versionCode = 32
+        versionName = "1.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BAIDU_CLIENT_ID", "\"" + prop("baidu.client.id") + "\"")
         buildConfigField("String", "BAIDU_CLIENT_SECRET", "\"" + prop("baidu.client.secret") + "\"")
@@ -88,6 +88,8 @@ dependencies {
     implementation(libs.compose.material.icons.core)
     implementation(libs.wear.compose.foundation)
     implementation(libs.wear.compose.material3)
+    // 莫奈取色：dynamicDarkColorScheme 来自 phone 版 material3（仅用取色，不混用组件）
+    implementation(libs.compose.material3)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

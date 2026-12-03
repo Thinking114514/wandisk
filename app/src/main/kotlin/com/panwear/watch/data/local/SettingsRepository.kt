@@ -30,6 +30,7 @@ data class PanSettings(
     val downloadDir: String = "",
     val clearCacheOnExit: Boolean = false,
     val disclaimerAccepted: Boolean = false,
+    val accentColor: String = "#D7FF3F",
 )
 
 @Singleton
@@ -49,6 +50,7 @@ class SettingsRepository @Inject constructor(
         val downloadDir = stringPreferencesKey("download_dir")
         val clearCacheOnExit = booleanPreferencesKey("clear_cache_on_exit")
         val disclaimerAccepted = booleanPreferencesKey("disclaimer_accepted")
+        val accentColor = stringPreferencesKey("accent_color")
     }
 
     val settings: Flow<PanSettings> = context.settingsDataStore.data.map { p ->
@@ -65,6 +67,7 @@ class SettingsRepository @Inject constructor(
             downloadDir = p[Keys.downloadDir] ?: "",
             clearCacheOnExit = p[Keys.clearCacheOnExit] ?: false,
             disclaimerAccepted = p[Keys.disclaimerAccepted] ?: false,
+            accentColor = p[Keys.accentColor] ?: "#D7FF3F",
         )
     }
 
@@ -82,5 +85,6 @@ class SettingsRepository @Inject constructor(
     suspend fun setDownloadDir(dir: String) = context.settingsDataStore.edit { it[Keys.downloadDir] = dir }
     suspend fun setClearCacheOnExit(value: Boolean) = context.settingsDataStore.edit { it[Keys.clearCacheOnExit] = value }
     suspend fun setDisclaimerAccepted() = context.settingsDataStore.edit { it[Keys.disclaimerAccepted] = true }
+    suspend fun setAccentColor(value: String) = context.settingsDataStore.edit { it[Keys.accentColor] = value }
     suspend fun clearPendingSearch() = context.settingsDataStore.edit { it.remove(Keys.pendingSearch) }
 }

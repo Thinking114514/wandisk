@@ -192,6 +192,7 @@ data class SettingsUiState(
     val concurrency: Int = 2,
     val chunkSizeMb: Int = 4,
     val isLoggedIn: Boolean = false,
+    val accentColor: String = "#D7FF3F",
 )
 
 @HiltViewModel
@@ -207,6 +208,7 @@ class SettingsViewModel @Inject constructor(
         SettingsUiState(
             useMock = s.useMock, loginMode = s.loginMode, concurrency = s.concurrency,
             chunkSizeMb = s.chunkSizeMb, isLoggedIn = session !is AuthSession.Anonymous,
+            accentColor = s.accentColor,
         )
     }.stateIn(viewModelScope, SharingStarted.Lazily, SettingsUiState())
 
@@ -214,6 +216,7 @@ class SettingsViewModel @Inject constructor(
     fun setLoginMode(m: LoginMode) = viewModelScope.launch { settings.setLoginMode(m) }
     fun setConcurrency(v: Int) = viewModelScope.launch { settings.setConcurrency(v) }
     fun setChunkSizeMb(v: Int) = viewModelScope.launch { settings.setChunkSizeMb(v) }
+    fun setAccentColor(v: String) = viewModelScope.launch { settings.setAccentColor(v) }
     fun logout() = viewModelScope.launch { repository.logout() }
     fun clearCache() {
         // Coil 磁盘缓存由 Application 生命周期管理，这里仅清 Room 索引（见 Screen 的 fileIndexDao 清理）。

@@ -26,6 +26,7 @@ import com.panwear.watch.data.model.LoginMode
 import com.panwear.watch.ui.components.PanChip
 import com.panwear.watch.ui.components.SplitToggleChip
 import com.panwear.watch.ui.components.rememberRemoteInputLauncher
+import com.panwear.watch.ui.theme.Coral
 import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.AuthViewModel
@@ -74,7 +75,7 @@ fun LoginScreen(
             }
 
             if (settings.loginMode == LoginMode.DEVICE_CODE) {
-                item { DeviceCodeSection(deviceState, onStart = { vm.startDeviceCode() }, onReset = { vm.resetDeviceState() }) }
+                item { DeviceCodeSection(deviceState, useMock = settings.useMock, onStart = { vm.startDeviceCode() }, onReset = { vm.resetDeviceState() }) }
             } else {
                 item { WatchWebLoginSection(
                     onWebLogin = onWebLogin,
@@ -127,8 +128,18 @@ private fun WatchWebLoginSection(onWebLogin: () -> Unit, onPaste: () -> Unit, on
 }
 
 @Composable
-private fun DeviceCodeSection(state: DeviceAuthState, onStart: () -> Unit, onReset: () -> Unit) {
+private fun DeviceCodeSection(
+    state: DeviceAuthState,
+    useMock: Boolean,
+    onStart: () -> Unit,
+    onReset: () -> Unit,
+) {
     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (useMock) {
+            // 体验模式下设备码是模拟的（如 MOCK1234），在百度官网输入必然报「用户码有误」。
+            Text("⚠ 当前为体验模式，下方设备码是模拟码，无法在百度官网使用。请先在「设置 → 体验模式」关闭后再获取真实设备码。", style = MaterialTheme.typography.bodySmall, color = Coral)
+            Spacer(Modifier.height(8.dp))
+        }
         when (state) {
             is DeviceAuthState.Idle -> {
                 Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("获取设备码") }

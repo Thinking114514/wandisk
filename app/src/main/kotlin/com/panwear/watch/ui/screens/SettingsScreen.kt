@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +42,7 @@ import com.panwear.watch.data.model.LoginMode
 import com.panwear.watch.ui.components.PanChip
 import com.panwear.watch.ui.components.SplitToggleChip
 import com.panwear.watch.ui.theme.Coral
+import com.panwear.watch.ui.theme.SurfaceHigh
 import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.SettingsViewModel
@@ -127,10 +130,16 @@ fun SettingsScreen(
                     }
                 }
             }
+            item { SectionTitle("主题颜色") }
+            item {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    AccentPicker(state.accentColor, vm::setAccentColor)
+                }
+            }
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.4.7（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.5.0（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
@@ -226,4 +235,60 @@ private fun clearLogs(context: android.content.Context) {
 @Composable
 private fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.labelLarge, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+}
+
+/**
+ * 主题强调色选择：跟随系统（莫奈取色，Material You）+ 预设色板。
+ * 点选后全局立即变色（芯片/按钮/标题/返回胶囊等），并持久化到设置。
+ */
+@Composable
+private fun AccentPicker(current: String, onPick: (String) -> Unit) {
+    val presets = listOf(
+        "system" to "莫奈取色" to Color(0xFF9AA0FF),
+        "#D7FF3F" to "青柠" to Color(0xFFD7FF3F),
+        "#7DD3FC" to "天蓝" to Color(0xFF7DD3FC),
+        "#B69DFF" to "薰衣草" to Color(0xFFB69DFF),
+        "#FFB3C7" to "樱花粉" to Color(0xFFFFB3C7),
+        "#FFC94D" to "琥珀" to Color(0xFFFFC94D),
+        "#6EE7B7" to "薄荷" to Color(0xFF6EE7B7),
+        "#FF8A65" to "珊瑚" to Color(0xFFFF8A65),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        presets.forEach { (entry, _) ->
+            val (value, label) = entry
+            val selected = current == value
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (selected) Lime else SurfaceHigh)
+                    .clickable { onPick(value) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 「莫奈取色」用小圆环示意壁纸取色；纯色用实心圆点。
+                if (value == "system") {
+                    Box(
+                        Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface, CircleShape),
+                    )
+                } else {
+                    Box(
+                        Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(Color(android.graphics.Color.parseColor(value)), CircleShape),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    label,
+                    color = if (selected) Color.Black else TextMuted,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
 }
