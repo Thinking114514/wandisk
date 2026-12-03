@@ -76,6 +76,9 @@ class WatchWebLoginActivity : ComponentActivity() {
         root.addView(statusView, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
         ))
+        // 先渲染界面再创建 WebView：即使初始化失败，也能在屏幕上看到原因 + 重试按钮，
+        // 而不是黑屏只有一个 Toast。
+        setContentView(root)
 
         if (savedInstanceState != null && savedInstanceState.getBoolean(KEY_SAVED, false)) {
             log("上次会话已保存凭证，直接返回")
@@ -90,7 +93,6 @@ class WatchWebLoginActivity : ComponentActivity() {
             return
         }
         log("WebView 创建成功")
-        setContentView(root)
 
         runCatching { CookieManager.getInstance().setAcceptCookie(true) }
             .onFailure { log("setAcceptCookie 失败: ${it.message}") }
@@ -223,13 +225,18 @@ class WatchWebLoginActivity : ComponentActivity() {
     }
 
     private fun showFatal(title: String, e: Throwable?) {
+        val detail = when {
+            e == null -> "未知错误"
+            else -> "${e.javaClass.simpleName}: ${e.message ?: e.toString()}" +
+                (e.cause?.let { " (caused by ${it.javaClass.simpleName}: ${it.message})" } ?: "")
+        }
         val msg = buildString {
             append(title)
             append("\n")
-            append(e?.message ?: e?.toString() ?: "未知错误")
+            append(detail)
             append("\n\n可到「设置 → 关于」查看登录日志定位原因。")
         }
-        log("FATAL: $title / ${e?.message}")
+        log("FATAL: $title / $detail")
         statusView.text = msg
         Toast.makeText(this, title, Toast.LENGTH_LONG).show()
 

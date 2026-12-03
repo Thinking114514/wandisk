@@ -22,3 +22,7 @@
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn com.google.api.client.**
 -dontwarn org.joda.time.**
+
+# WebView 登录：保留 webkit 子类与回调（防 R8 优化边界问题）
+-keep class * extends android.webkit.WebViewClient { *; }
+-keep class * extends android.webkit.WebChromeClient { *; }
