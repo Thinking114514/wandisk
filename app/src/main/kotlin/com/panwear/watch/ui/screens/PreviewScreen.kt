@@ -52,7 +52,7 @@ fun PreviewScreen(
 
     ScreenScaffold(scrollState = listState) { padding ->
         Box(Modifier.fillMaxSize()) {
-        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
+        ScalingLazyColumn(state = listState, contentPadding = backClearPadding(padding), modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -68,7 +68,7 @@ fun PreviewScreen(
                 }
             }
         }
-        BackOnEnd(listState, onBack)
+        BottomBack(onBack)
         }
     }
 }

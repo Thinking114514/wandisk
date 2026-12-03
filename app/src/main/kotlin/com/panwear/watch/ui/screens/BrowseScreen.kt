@@ -88,7 +88,7 @@ fun BrowseScreen(
         scrollState = listState,
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
-        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
+        ScalingLazyColumn(state = listState, contentPadding = backClearPadding(padding), modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     Text(
@@ -148,7 +148,7 @@ fun BrowseScreen(
                 }
             }
         }
-        BackOnEnd(listState, onBack)
+        BottomBack(onBack)
         }
     }
 

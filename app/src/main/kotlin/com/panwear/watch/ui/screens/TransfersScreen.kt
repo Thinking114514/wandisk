@@ -48,12 +48,12 @@ fun TransfersScreen(
     val listState = rememberScalingLazyListState()
     ScreenScaffold(scrollState = listState) { padding ->
         Box(Modifier.fillMaxSize()) {
-        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
+        ScalingLazyColumn(state = listState, contentPadding = backClearPadding(padding), modifier = Modifier.fillMaxWidth()) {
             item { Text("传输队列", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
             if (tasks.isEmpty()) item { EmptyState("暂无传输任务") }
             else items(tasks.size, key = { tasks[it].id }) { i -> TaskRow(tasks[i], vm) }
         }
-        BackOnEnd(listState, onBack)
+        BottomBack(onBack)
         }
     }
 }

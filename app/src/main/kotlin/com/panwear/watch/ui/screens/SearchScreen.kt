@@ -45,7 +45,7 @@ fun SearchScreen(
 
     ScreenScaffold(scrollState = listState) { padding ->
         Box(Modifier.fillMaxSize()) {
-        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
+        ScalingLazyColumn(state = listState, contentPadding = backClearPadding(padding), modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     Text("搜索", style = MaterialTheme.typography.titleLarge, color = Lime)
@@ -67,7 +67,7 @@ fun SearchScreen(
                 }
             }
         }
-        BackOnEnd(listState, onBack)
+        BottomBack(onBack)
         }
     }
 }

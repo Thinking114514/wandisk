@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,9 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
@@ -76,7 +74,7 @@ fun SettingsScreen(
         scrollState = listState,
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
-        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
+        ScalingLazyColumn(state = listState, contentPadding = backClearPadding(padding), modifier = Modifier.fillMaxWidth()) {
             item { SectionTitle("数据源") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -129,7 +127,7 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.3.3（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.3.4（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
@@ -155,7 +153,7 @@ fun SettingsScreen(
                 }
             }
         }
-        BackOnEnd(listState, onBack)
+        BottomBack(onBack)
         }
     }
 }
@@ -177,28 +175,19 @@ fun EdgeBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** 贴底返回：列表真正滚动到底（或内容不满一屏）时，才在屏幕底部悬浮显示返回胶囊。 */
+/** 贴底返回：所有页面常驻屏幕底部（用户确认的样式），不随滚动消失。 */
 @Composable
-fun BackOnEnd(listState: ScalingLazyListState, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val atEnd by remember {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            val visible = info.visibleItemsInfo
-            if (visible.isEmpty()) return@derivedStateOf false
-            val last = visible.last()
-            // 两个条件缺一不可：
-            // 1) 可见末项确实是列表最后一项（缩放布局会把屏幕外的越界项也放进 visibleItemsInfo）；
-            // 2) 该项已实际完整进入视口（offset+size 不超过视口底边），排除还没滚到的预渲染项。
-            last.index >= info.totalItemsCount - 1 &&
-                (last.offset + last.size) <= info.viewportEndOffset + 1
-        }
-    }
-    if (atEnd) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            EdgeBack(onBack, Modifier.padding(bottom = 12.dp))
-        }
+fun BottomBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        EdgeBack(onBack, Modifier.padding(bottom = 12.dp))
     }
 }
+
+/** 列表内容底部额外留出返回胶囊的高度，滚动到底时末尾内容不会被按钮遮挡。 */
+fun backClearPadding(base: PaddingValues): PaddingValues = PaddingValues(
+    top = base.calculateTopPadding(),
+    bottom = base.calculateBottomPadding() + 64.dp,
+)
 
 /** 拼装完整诊断日志：版本/机型信息 + weblogin_log.txt 全文 + crash.txt 全文（各设上限）。 */
 private fun buildFullLog(context: android.content.Context): String {
