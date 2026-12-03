@@ -302,7 +302,20 @@ class BaiduPanApi @Inject constructor(
         val url = oauthUrl("oauth/2.0/token", mapOf(
             "grant_type" to "device_token", "code" to code,
             "client_id" to clientId(), "client_secret" to clientSecret(), "openapi" to "xpansdk"))
-        getOAuthJson<OAuthTokenDto>(url)
+        // OAuth 协议：等待用户授权期间（authorization_pending / slow_down），
+        // 百度会返回 HTTP 400 + JSON 错误体，这是正常流程而非失败，不能当异常抛出。
+        val req = Request.Builder().url(url).get().header("User-Agent", BaiduConstants.UA_WEB).build()
+        okHttp.newCall(req).execute().use { resp ->
+            val body = resp.body?.string().orEmpty()
+            if (resp.isSuccessful) {
+                return@withContext json.decodeFromString<OAuthTokenDto>(body)
+            }
+            // 4xx/5xx：优先尝试解析出 error 字段（authorization_pending 等），
+            // 解析不出来说明是真的异常（网络劫持、服务端故障等）。
+            runCatching { json.decodeFromString<OAuthTokenDto>(body) }.getOrElse {
+                OAuthTokenDto(error = "http_${resp.code}", errorDescription = "授权服务响应异常（HTTP ${resp.code}）")
+            }
+        }
     }
 
     suspend fun refreshAccessToken(): Boolean = refreshMutex.withLock {

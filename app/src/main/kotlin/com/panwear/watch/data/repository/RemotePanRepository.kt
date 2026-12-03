@@ -35,7 +35,7 @@ class RemotePanRepository @Inject constructor(
     override suspend fun pollDeviceToken(deviceCode: String): PollOutcome {
         val dto = api.pollDeviceToken(deviceCode)
         return when {
-            dto.error == "authorization_pending" -> PollOutcome.Pending
+            dto.error == "authorization_pending" || dto.error == "slow_down" -> PollOutcome.Pending
             dto.accessToken != null -> {
                 tokenStore.saveOAuth(dto.accessToken, dto.refreshToken.orEmpty(), dto.expiresIn.toLong())
                 PollOutcome.Success
