@@ -84,7 +84,6 @@ fun BrowseScreen(
 
     ScreenScaffold(
         scrollState = listState,
-        edgeButton = { EdgeBack(onBack) },
     ) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
@@ -145,6 +144,7 @@ fun BrowseScreen(
                     )
                 }
             }
+            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
         }
     }
 

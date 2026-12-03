@@ -30,9 +30,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material3.ButtonDefaults
-import androidx.wear.compose.material3.EdgeButton
-import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -75,7 +72,6 @@ fun SettingsScreen(
 
     ScreenScaffold(
         scrollState = listState,
-        edgeButton = { EdgeBack(onBack) },
     ) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { SectionTitle("数据源") }
@@ -130,7 +126,7 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.3.9（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.4.0（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
@@ -155,28 +151,25 @@ fun SettingsScreen(
                     Text("BDUSS/STOKEN 等同登录态，请勿泄露。设备码模式的 SecretKey 若打包进 APK 无法保密，正式发布应改用服务端代理。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
             }
+            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
         }
     }
 }
 
-/** 统一返回按钮：Material3 EdgeButton —— 贴屏幕底边、底边贴合圆形表盘弧线，主题主色 Lime 全应用统一。 */
+/** 统一返回按钮：缩放样式 —— 作为列表最后一项随 ScalingLazyColumn 滚动缩放，圆角芯片 + ← 返回。 */
 @Composable
 fun EdgeBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    EdgeButton(
-        onClick = onBack,
-        modifier = modifier,
-        buttonSize = EdgeButtonSize.Small,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Lime,
-            contentColor = Color.Black,
-        ),
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(28.dp))
+            .background(Lime)
+            .clickable(onClick = onBack)
+            .padding(horizontal = 30.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("← 返回")
+        Text("← 返回", color = Color.Black, style = MaterialTheme.typography.titleMedium)
     }
 }
-
-/** 参考样式统一配色：浅紫蓝底 + 深藏青文字。 */
-
 /** 拼装完整诊断日志：版本/机型信息 + weblogin_log.txt 全文 + crash.txt 全文（各设上限）。 */
 private fun buildFullLog(context: android.content.Context): String {
     val readAll = { name: String, max: Int ->
