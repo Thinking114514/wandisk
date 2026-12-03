@@ -35,6 +35,7 @@ import com.panwear.watch.data.model.LoginMode
 import com.panwear.watch.ui.components.PanChip
 import com.panwear.watch.ui.components.SplitToggleChip
 import com.panwear.watch.ui.theme.Coral
+import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.SettingsViewModel
 
@@ -124,7 +125,7 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.2.9（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.3.0（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
@@ -153,15 +154,15 @@ fun SettingsScreen(
     }
 }
 
-/** 统一返回按钮：底部居中的浅色大胶囊 + ← 箭头（各页面 edgeButton 槽复用）。 */
+/** 统一返回按钮：底部居中的主题色大胶囊 + ← 箭头（各页面 edgeButton 槽复用）。 */
 @Composable
 fun EdgeBack(onBack: () -> Unit) {
-    val container = Color(0xFFBEC9F4)
+    // 用应用主色 Lime，与全应用强调色（标题/选中态）保持一致。
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(container)
+                .background(Lime)
                 .clickable(onClick = onBack)
                 .padding(horizontal = 30.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
