@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -44,6 +46,7 @@ fun TrashScreen(
     LaunchedEffect(Unit) { vm.load() }
 
     ScreenScaffold(scrollState = listState) { padding ->
+        Box(Modifier.fillMaxSize()) {
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -72,7 +75,8 @@ fun TrashScreen(
                     PanListItem(item = it, selected = it.fsId in state.selection, onClick = { vm.toggleSelect(it.fsId) }, onLongClick = { vm.toggleSelect(it.fsId) }, modifier = Modifier.padding(horizontal = 6.dp))
                 }
             }
-            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
+        }
+        BackOnEnd(listState, onBack)
         }
     }
 

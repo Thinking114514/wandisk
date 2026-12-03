@@ -39,6 +39,7 @@ fun CapacityScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
     ScreenScaffold(scrollState = listState) { padding ->
+        Box(Modifier.fillMaxSize()) {
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 val q = state.quota
@@ -57,7 +58,8 @@ fun CapacityScreen(
                     }
                 }
             }
-            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
+        }
+        BackOnEnd(listState, onBack)
         }
     }
 }

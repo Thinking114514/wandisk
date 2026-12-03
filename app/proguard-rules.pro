@@ -17,3 +17,8 @@
 # OkHttp
 -dontwarn okhttp3.**
 -dontwarn okio.**
+
+# Tink 引用的 errorprone 编译期注解，运行时不存在，R8 可安全忽略
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn com.google.api.client.**
+-dontwarn org.joda.time.**

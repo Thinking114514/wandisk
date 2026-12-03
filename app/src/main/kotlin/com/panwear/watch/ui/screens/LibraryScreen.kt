@@ -1,5 +1,7 @@
 package com.panwear.watch.ui.screens
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -33,6 +35,7 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryVi
     val list by vm.favorites.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
     ScreenScaffold(scrollState = listState) { padding ->
+        Box(Modifier.fillMaxSize()) {
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { Text("收藏", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
             if (list.isEmpty()) item { EmptyState("还没有收藏") }
@@ -43,7 +46,8 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryVi
                     PanListItem(item = item, onClick = { onOpen(item) }, modifier = Modifier.padding(horizontal = 6.dp))
                 }
             }
-            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
+        }
+        BackOnEnd(listState, onBack)
         }
     }
 }
@@ -54,6 +58,7 @@ fun RecentsScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryView
     var undo by remember { mutableStateOf<RecentRecord?>(null) }
     val listState = rememberScalingLazyListState()
     ScreenScaffold(scrollState = listState) { padding ->
+        Box(Modifier.fillMaxSize()) {
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { Text("最近访问", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
             item { PanChip("清空记录", onClick = { vm.clearRecents() }, modifier = Modifier.padding(horizontal = 12.dp)) }
@@ -75,7 +80,8 @@ fun RecentsScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryView
                     PanListItem(item = item, onClick = { onOpen(item) }, modifier = Modifier.padding(horizontal = 6.dp))
                 }
             }
-            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
+        }
+        BackOnEnd(listState, onBack)
         }
     }
     LaunchedEffect(undo) {

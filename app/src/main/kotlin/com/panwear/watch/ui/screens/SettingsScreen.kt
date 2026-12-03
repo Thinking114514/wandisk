@@ -10,13 +10,16 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
@@ -35,7 +39,6 @@ import com.panwear.watch.data.model.LoginMode
 import com.panwear.watch.ui.components.PanChip
 import com.panwear.watch.ui.components.SplitToggleChip
 import com.panwear.watch.ui.theme.Coral
-import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.SettingsViewModel
 
@@ -71,6 +74,7 @@ fun SettingsScreen(
     ScreenScaffold(
         scrollState = listState,
     ) { padding ->
+        Box(Modifier.fillMaxSize()) {
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { SectionTitle("数据源") }
             item {
@@ -124,7 +128,7 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.3.1（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.3.2（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
@@ -149,30 +153,48 @@ fun SettingsScreen(
                     Text("BDUSS/STOKEN 等同登录态，请勿泄露。设备码模式的 SecretKey 若打包进 APK 无法保密，正式发布应改用服务端代理。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
             }
-            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
+        }
+        BackOnEnd(listState, onBack)
         }
     }
 }
 
-/** 统一返回按钮：列表末尾的主题色大胶囊 + ← 箭头（滚到底部才出现）。 */
+/** 统一返回按钮：浅蓝宽胶囊 + 深藏青文字，贴屏幕底部（与用户参考截图一致）。 */
 @Composable
 fun EdgeBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    // 用应用主色 Lime，与全应用强调色（标题/选中态）保持一致。
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(Lime)
-                .clickable(onClick = onBack)
-                .padding(horizontal = 30.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("←", color = Color.Black, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.width(8.dp))
-            Text("返回", color = Color.Black, style = MaterialTheme.typography.labelLarge)
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(BackBlue)
+            .clickable(onClick = onBack)
+            .padding(horizontal = 32.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("←", color = BackInk, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.width(8.dp))
+        Text("返回", color = BackInk, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** 贴底返回：列表滚动到底（或内容不满一屏）时，在屏幕底部悬浮显示返回胶囊。 */
+@Composable
+fun BackOnEnd(listState: ScalingLazyListState, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val atEnd by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 1
+        }
+    }
+    if (atEnd) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            EdgeBack(onBack, Modifier.padding(bottom = 12.dp))
         }
     }
 }
+
+/** 参考样式配色：浅蓝底 + 深藏青文字。 */
+private val BackBlue = Color(0xFFA8C8FF)
+private val BackInk = Color(0xFF00315F)
 
 /** 拼装完整诊断日志：版本/机型信息 + weblogin_log.txt 全文 + crash.txt 全文（各设上限）。 */
 private fun buildFullLog(context: android.content.Context): String {

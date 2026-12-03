@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -45,11 +47,13 @@ fun TransfersScreen(
     val tasks by vm.tasks.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
     ScreenScaffold(scrollState = listState) { padding ->
+        Box(Modifier.fillMaxSize()) {
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { Text("传输队列", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
             if (tasks.isEmpty()) item { EmptyState("暂无传输任务") }
             else items(tasks.size, key = { tasks[it].id }) { i -> TaskRow(tasks[i], vm) }
-            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
+        }
+        BackOnEnd(listState, onBack)
         }
     }
 }

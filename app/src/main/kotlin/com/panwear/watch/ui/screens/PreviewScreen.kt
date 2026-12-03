@@ -3,6 +3,8 @@ package com.panwear.watch.ui.screens
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -49,6 +51,7 @@ fun PreviewScreen(
     LaunchedEffect(item) { if (isPreviewableText(item)) vm.loadText(item) }
 
     ScreenScaffold(scrollState = listState) { padding ->
+        Box(Modifier.fillMaxSize()) {
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -64,7 +67,8 @@ fun PreviewScreen(
                     else item { UnsupportedPane("文档 / PDF", "可在手表上下载原文件查看", onDownload = { vm.download(item) }) }
                 }
             }
-            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
+        }
+        BackOnEnd(listState, onBack)
         }
     }
 }
