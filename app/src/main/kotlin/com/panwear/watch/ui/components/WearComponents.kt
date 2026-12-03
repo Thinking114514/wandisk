@@ -2,7 +2,6 @@ package com.panwear.watch.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,13 +28,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.SwipeToDismissValue
 import androidx.wear.compose.foundation.rememberSwipeToDismissBoxState
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.Dialog
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SwipeToDismissBox
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.minimumInteractiveComponentSize
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import com.panwear.watch.data.model.PanCategory
 import com.panwear.watch.data.model.PanItem
@@ -46,7 +47,7 @@ import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.util.categoryBadge
 import com.panwear.watch.util.itemSubtitle
 
-// ---------- Chip（M3E 药丸） ----------
+// ---------- Chip（Material3 Button：选中 Lime / 未选 SurfaceHigh，药丸形紧凑款） ----------
 
 @Composable
 fun PanChip(
@@ -55,20 +56,18 @@ fun PanChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
-    val bg = if (selected) Lime else SurfaceHigh
-    val fg = if (selected) Color.Black else TextMuted
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(bg)
-            .minimumInteractiveComponentSize()
-            .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(ButtonDefaults.CompactButtonHeight),
+        shape = RoundedCornerShape(50),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (selected) Lime else SurfaceHigh,
+            contentColor = if (selected) Color.Black else TextMuted,
+        ),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
     ) {
         Text(
             text,
-            color = fg,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
