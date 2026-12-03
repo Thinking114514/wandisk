@@ -40,6 +40,7 @@ import com.panwear.watch.data.model.LoginMode
 import com.panwear.watch.ui.components.PanChip
 import com.panwear.watch.ui.components.SplitToggleChip
 import com.panwear.watch.ui.theme.Coral
+import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.SettingsViewModel
 
@@ -129,7 +130,7 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.3.7（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.3.8（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
@@ -158,7 +159,7 @@ fun SettingsScreen(
     }
 }
 
-/** 统一返回按钮：Material3 EdgeButton —— 贴屏幕底边、底边贴合圆形表盘弧线（参考截图样式）。 */
+/** 统一返回按钮：Material3 EdgeButton —— 贴屏幕底边、底边贴合圆形表盘弧线，主题主色 Lime 全应用统一。 */
 @Composable
 fun EdgeBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
     EdgeButton(
@@ -166,8 +167,8 @@ fun EdgeBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier,
         buttonSize = EdgeButtonSize.Small,
         colors = ButtonDefaults.buttonColors(
-            containerColor = BackBlue,
-            contentColor = BackInk,
+            containerColor = Lime,
+            contentColor = Color.Black,
         ),
     ) {
         Text("← 返回")
@@ -175,8 +176,6 @@ fun EdgeBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /** 参考样式统一配色：浅紫蓝底 + 深藏青文字。 */
-private val BackBlue = Color(0xFFE9DDFF)
-private val BackInk = Color(0xFF1D192B)
 
 /** 拼装完整诊断日志：版本/机型信息 + weblogin_log.txt 全文 + crash.txt 全文（各设上限）。 */
 private fun buildFullLog(context: android.content.Context): String {
