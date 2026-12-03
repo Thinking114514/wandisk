@@ -122,7 +122,12 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             tokenStore.session.collect { s -> _state.value = _state.value.copy(isLoggedIn = s !is AuthSession.Anonymous) }
         }
-        refresh()
+        // 激进启动优化：网络请求（容量+账号，含 JSON 解析）推迟到首帧渲染完成后，
+        // 冷启动第一屏完全不被网络阻塞，同时避免与首屏 Compose 测量/绘制争抢主线程。
+        viewModelScope.launch {
+            delay(400)
+            refresh()
+        }
     }
 
     fun refresh() = viewModelScope.launch {
