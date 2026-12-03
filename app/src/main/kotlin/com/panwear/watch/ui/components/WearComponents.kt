@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -208,7 +209,15 @@ fun SwipeToDismissItem(
     }
     SwipeToDismissBox(state = state, modifier = modifier, content = { isBackground ->
         if (isBackground) {
-            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorDim), contentAlignment = Alignment.CenterEnd) {
+            // 背景层与前景卡片同尺寸、同内边距、同圆角，静止时完全被前景盖住（修复红色底边缘外露）。
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.errorDim, RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
                 Text("删除", color = MaterialTheme.colorScheme.onError, modifier = Modifier.padding(16.dp))
             }
         } else {

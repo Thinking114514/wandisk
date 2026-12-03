@@ -36,7 +36,7 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryVi
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { Text("收藏", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
             if (list.isEmpty()) item { EmptyState("还没有收藏") }
-            else items(list.size) { i ->
+            else items(list.size, key = { list[it].fsId }) { i ->
                 val r = list[i]
                 val item = r.toPanItem()
                 SwipeToDismissItem(onDismissed = { vm.removeFavorite(r.fsId) }) {
@@ -56,8 +56,18 @@ fun RecentsScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryView
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { Text("最近访问", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
             item { PanChip("清空记录", onClick = { vm.clearRecents() }, modifier = Modifier.padding(horizontal = 12.dp)) }
+            if (undo != null) {
+                item {
+                    PanChip(
+                        "撤销删除",
+                        selected = true,
+                        onClick = { vm.restoreRecent(undo!!.toPanItem()); undo = null },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
+            }
             if (list.isEmpty()) item { EmptyState("还没有打开记录") }
-            else items(list.size) { i ->
+            else items(list.size, key = { list[it].fsId }) { i ->
                 val r = list[i]
                 val item = r.toPanItem()
                 SwipeToDismissItem(onDismissed = { vm.removeRecent(r.fsId); undo = r }) {

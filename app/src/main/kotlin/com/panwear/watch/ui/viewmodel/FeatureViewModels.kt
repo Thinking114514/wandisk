@@ -236,6 +236,7 @@ class LibraryViewModel @Inject constructor(
 
     fun removeFavorite(fsId: Long) = viewModelScope.launch { library.removeFavorite(fsId) }
     fun removeRecent(fsId: Long) = viewModelScope.launch { library.removeRecent(fsId) }
+    fun restoreRecent(item: PanItem) = viewModelScope.launch { library.recordRecent(item) }
     fun clearRecents() = viewModelScope.launch { library.clearRecents() }
 }
 
