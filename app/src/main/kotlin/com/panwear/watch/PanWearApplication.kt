@@ -22,9 +22,10 @@ class PanWearApplication : Application(), Configuration.Provider, ImageLoaderFac
     @Inject lateinit var imageLoader: dagger.Lazy<ImageLoader>
 
     override val workManagerConfiguration: Configuration
+        // 注意：setMaxSchedulerLimit 不能低于 20（WorkManager 硬性要求），否则 cancel 任务时直接抛
+        // IllegalArgumentException 崩溃（见 crash.txt）。这里使用默认配置。
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
-            .setMaxSchedulerLimit(2)
             .build()
 
     override fun newImageLoader(): ImageLoader = imageLoader.get()

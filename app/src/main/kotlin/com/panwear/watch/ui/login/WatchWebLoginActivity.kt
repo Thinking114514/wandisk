@@ -88,8 +88,19 @@ class WatchWebLoginActivity : ComponentActivity() {
 
         val created = runCatching { createWebView() }
         if (created.isFailure) {
-            log("WebView 创建失败: ${created.exceptionOrNull()}")
-            showFatal("WebView 初始化失败", created.exceptionOrNull())
+            val e = created.exceptionOrNull()
+            log("WebView 创建失败: $e")
+            if (e is UnsupportedOperationException) {
+                // 设备缺少 WebView 实现（部分手表固件不内置 Android System WebView），
+                // 无法在表上打开网页登录，给出替代流程引导。
+                showFatal(
+                    "本手表缺少 WebView 组件，无法网页登录",
+                    null,
+                    guidance = "替代方案：\n1. 在手机浏览器打开 pan.baidu.com 登录\n2. 复制 Cookie 里的 BDUSS（可加 STOKEN）\n3. 回到腕盘登录页选「粘贴 BDUSS 登录」",
+                )
+            } else {
+                showFatal("WebView 初始化失败", e)
+            }
             return
         }
         log("WebView 创建成功")
@@ -224,19 +235,19 @@ class WatchWebLoginActivity : ComponentActivity() {
             }
     }
 
-    private fun showFatal(title: String, e: Throwable?) {
+    private fun showFatal(title: String, e: Throwable?, guidance: String? = null) {
         val detail = when {
-            e == null -> "未知错误"
+            e == null -> ""
             else -> "${e.javaClass.simpleName}: ${e.message ?: e.toString()}" +
                 (e.cause?.let { " (caused by ${it.javaClass.simpleName}: ${it.message})" } ?: "")
         }
         val msg = buildString {
             append(title)
-            append("\n")
-            append(detail)
-            append("\n\n可到「设置 → 关于」查看登录日志定位原因。")
+            if (detail.isNotBlank()) append("\n").append(detail)
+            if (guidance != null) append("\n\n").append(guidance)
+            else append("\n\n可到「设置 → 关于」查看登录日志定位原因。")
         }
-        log("FATAL: $title / $detail")
+        log("FATAL: $title / ${detail.ifBlank { guidance ?: "未知错误" }}")
         statusView.text = msg
         Toast.makeText(this, title, Toast.LENGTH_LONG).show()
 
