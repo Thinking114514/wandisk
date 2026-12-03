@@ -127,14 +127,20 @@ class BaiduPanApi @Inject constructor(
     }
 
     suspend fun account(): com.panwear.watch.data.model.AccountInfo {
-        // TODO: verify —— 会员字段以抓包为准，见 MembershipDto 注释。
-        val dto = json.decodeFromString<MembershipDto>(execute("api/membership/user", mapOf("web" to "1", "clienttype" to "0")).toString())
-        val vip = when {
-            dto.level?.equals("svip", true) == true || dto.level?.contains("svip", true) == true -> VipLevel.SVIP
-            dto.isVip || !dto.level.isNullOrBlank() -> VipLevel.VIP
-            else -> VipLevel.NORMAL
+        // 注意：api/membership/user 在网页 Cookie 通道下不存在（HTTP 404，已实测），
+        // 仅 OAuth(access_token) 通道可用。账号信息失败时降级为"未知"，
+        // 绝不能抛异常——否则主页 quota 正常也会整页报错。
+        return try {
+            val dto = json.decodeFromString<MembershipDto>(execute("api/membership/user", mapOf("web" to "1", "clienttype" to "0")).toString())
+            val vip = when {
+                dto.level?.equals("svip", true) == true || dto.level?.contains("svip", true) == true -> VipLevel.SVIP
+                dto.isVip || !dto.level.isNullOrBlank() -> VipLevel.VIP
+                else -> VipLevel.NORMAL
+            }
+            com.panwear.watch.data.model.AccountInfo(displayName = null, vipLevel = vip)
+        } catch (e: Exception) {
+            com.panwear.watch.data.model.AccountInfo(displayName = null, vipLevel = VipLevel.UNKNOWN)
         }
-        return com.panwear.watch.data.model.AccountInfo(displayName = null, vipLevel = vip)
     }
 
     // ---------- 文件操作 ----------

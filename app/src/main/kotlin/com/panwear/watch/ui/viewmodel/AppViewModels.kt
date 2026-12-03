@@ -136,7 +136,8 @@ class HomeViewModel @Inject constructor(
             // 容量与账号信息并行请求，避免首页头部串行等待两次网络往返。
             coroutineScope {
                 val quota = async { repository.quota() }
-                val account = async { repository.account() }
+                // 账号信息单独兜底：接口失败只影响昵称/会员显示，不让整页报错。
+                val account = async { runCatching { repository.account() }.getOrNull() }
                 quota.await() to account.await()
             }
         }.onSuccess { (quota, account) ->
