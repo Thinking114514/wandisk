@@ -120,7 +120,7 @@ fun SettingsScreen(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     Text("分片大小", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
                     Spacer(Modifier.height(4.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         PanChip("1M", selected = state.chunkSizeMb == 1) { vm.setChunkSizeMb(1) }
                         PanChip("4M", selected = state.chunkSizeMb == 4) { vm.setChunkSizeMb(4) }
                         PanChip("8M", selected = state.chunkSizeMb == 8) { vm.setChunkSizeMb(8) }
@@ -130,7 +130,7 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.3.8（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.3.9（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())

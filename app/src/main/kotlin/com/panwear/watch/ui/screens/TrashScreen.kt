@@ -55,8 +55,8 @@ fun TrashScreen(
                 item {
                     FlowRow(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         PanChip("恢复已选", selected = true) { vm.restoreSelected() }
                         PanChip("彻底删除") { confirmPurge = true }

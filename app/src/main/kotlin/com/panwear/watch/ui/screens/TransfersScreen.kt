@@ -68,7 +68,7 @@ private fun TaskRow(t: TransferTask, vm: TransfersViewModel) {
             Box(Modifier.fillMaxWidth(ratio).height(8.dp).background(if (t.status == TransferStatus.FAILED) Coral else Lime, RoundedCornerShape(50)))
         }
         Text("${formatBytes(t.bytesDone)} / ${formatBytes(t.totalBytes)} · ${formatSpeed(t.speedBytesPerSec)}", style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
             when (t.status) {
                 TransferStatus.RUNNING, TransferStatus.QUEUED -> {
                     PanChip("暂停") { vm.pause(t.id) }

@@ -99,7 +99,7 @@ fun BrowseScreen(
                         modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                     )
                     // FlowRow：一行放不下自动换行，修复圆形表盘上药丸互相重叠/越界的问题。
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         PanChip("搜索", selected = true, onClick = onSearch)
                         PanChip("名称", selected = state.sortBy == "name") { vm.setSort("name") }
                         PanChip("时间", selected = state.sortBy == "time") { vm.setSort("time") }
@@ -108,13 +108,13 @@ fun BrowseScreen(
                     }
                     if (state.multiSelect) {
                         Text("已选 ${state.selection.size} 项", style = MaterialTheme.typography.labelMedium, color = Lime)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             PanChip("操作", selected = true) { showActions = true }
                             PanChip("新建文件夹") { newFolderInput() }
                             PanChip("取消") { vm.clearSelection() }
                         }
                     } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             PanChip("新建文件夹") { newFolderInput() }
                             if (state.path != "/") PanChip("上级") { parentPath(state.path)?.let(onOpenDir) }
                         }
@@ -194,13 +194,13 @@ private fun ShareDialog(onDismiss: () -> Unit, onCreate: (String?, Int) -> Unit)
     androidx.wear.compose.material3.Dialog(visible = true, onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text("创建分享", style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PanChip("1天", selected = period == 1) { period = 1 }
                 PanChip("7天", selected = period == 7) { period = 7 }
                 PanChip("30天", selected = period == 30) { period = 30 }
                 PanChip("永久", selected = period == 0) { period = 0 }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PanChip("公开", selected = !withPwd) { withPwd = false }
                 PanChip("加密", selected = withPwd) { withPwd = true }
             }
