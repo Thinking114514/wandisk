@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -86,9 +84,9 @@ fun BrowseScreen(
 
     ScreenScaffold(
         scrollState = listState,
+        edgeButton = { EdgeBack(onBack) },
     ) { padding ->
-        Box(Modifier.fillMaxSize()) {
-        ScalingLazyColumn(state = listState, contentPadding = backClearPadding(padding), modifier = Modifier.fillMaxWidth()) {
+        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     Text(
@@ -147,8 +145,6 @@ fun BrowseScreen(
                     )
                 }
             }
-        }
-        BottomBack(onBack)
         }
     }
 

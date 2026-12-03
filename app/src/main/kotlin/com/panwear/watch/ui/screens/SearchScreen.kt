@@ -3,8 +3,6 @@ package com.panwear.watch.ui.screens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -43,9 +41,8 @@ fun SearchScreen(
 
     LaunchedEffect(Unit) { vm.consumePending() }
 
-    ScreenScaffold(scrollState = listState) { padding ->
-        Box(Modifier.fillMaxSize()) {
-        ScalingLazyColumn(state = listState, contentPadding = backClearPadding(padding), modifier = Modifier.fillMaxWidth()) {
+    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
+        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     Text("搜索", style = MaterialTheme.typography.titleLarge, color = Lime)
@@ -66,8 +63,6 @@ fun SearchScreen(
                     PanListItem(item = it, onClick = { onOpenItem(it) }, modifier = Modifier.padding(horizontal = 6.dp))
                 }
             }
-        }
-        BottomBack(onBack)
         }
     }
 }

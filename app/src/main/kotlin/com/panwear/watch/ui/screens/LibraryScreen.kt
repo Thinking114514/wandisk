@@ -1,7 +1,5 @@
 package com.panwear.watch.ui.screens
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -34,9 +32,8 @@ import kotlinx.coroutines.delay
 fun FavoritesScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryViewModel = hiltViewModel()) {
     val list by vm.favorites.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
-    ScreenScaffold(scrollState = listState) { padding ->
-        Box(Modifier.fillMaxSize()) {
-        ScalingLazyColumn(state = listState, contentPadding = backClearPadding(padding), modifier = Modifier.fillMaxWidth()) {
+    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
+        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { Text("收藏", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
             if (list.isEmpty()) item { EmptyState("还没有收藏") }
             else items(list.size, key = { list[it].fsId }) { i ->
@@ -47,8 +44,6 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryVi
                 }
             }
         }
-        BottomBack(onBack)
-        }
     }
 }
 
@@ -57,9 +52,8 @@ fun RecentsScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryView
     val list by vm.recents.collectAsStateWithLifecycle()
     var undo by remember { mutableStateOf<RecentRecord?>(null) }
     val listState = rememberScalingLazyListState()
-    ScreenScaffold(scrollState = listState) { padding ->
-        Box(Modifier.fillMaxSize()) {
-        ScalingLazyColumn(state = listState, contentPadding = backClearPadding(padding), modifier = Modifier.fillMaxWidth()) {
+    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
+        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { Text("最近访问", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
             item { PanChip("清空记录", onClick = { vm.clearRecents() }, modifier = Modifier.padding(horizontal = 12.dp)) }
             if (undo != null) {
@@ -80,8 +74,6 @@ fun RecentsScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryView
                     PanListItem(item = item, onClick = { onOpen(item) }, modifier = Modifier.padding(horizontal = 6.dp))
                 }
             }
-        }
-        BottomBack(onBack)
         }
     }
     LaunchedEffect(undo) {

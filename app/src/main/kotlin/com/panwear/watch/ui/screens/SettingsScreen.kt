@@ -30,6 +30,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -71,9 +74,9 @@ fun SettingsScreen(
 
     ScreenScaffold(
         scrollState = listState,
+        edgeButton = { EdgeBack(onBack) },
     ) { padding ->
-        Box(Modifier.fillMaxSize()) {
-        ScalingLazyColumn(state = listState, contentPadding = backClearPadding(padding), modifier = Modifier.fillMaxWidth()) {
+        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { SectionTitle("数据源") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -126,7 +129,7 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.3.5（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.3.6（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
@@ -152,45 +155,28 @@ fun SettingsScreen(
                 }
             }
         }
-        BottomBack(onBack)
-        }
     }
 }
 
-/** 统一返回按钮：浅蓝宽胶囊 + 深藏青文字，贴屏幕底部居中（与参考截图一致，全应用统一色）。 */
+/** 统一返回按钮：Material3 EdgeButton —— 贴屏幕底边、底边贴合圆形表盘弧线（参考截图样式）。 */
 @Composable
 fun EdgeBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(BackBlue)
-            .clickable(onClick = onBack)
-            .padding(horizontal = 32.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    EdgeButton(
+        onClick = onBack,
+        modifier = modifier,
+        buttonSize = EdgeButtonSize.Large,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = BackBlue,
+            contentColor = BackInk,
+        ),
     ) {
-        Text("←", color = BackInk, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.width(8.dp))
-        Text("返回", color = BackInk, style = MaterialTheme.typography.labelLarge)
+        Text("← 返回")
     }
 }
 
-/** 参考样式统一配色：浅蓝底 + 深藏青文字。 */
-private val BackBlue = Color(0xFFA8C8FF)
-private val BackInk = Color(0xFF00315F)
-
-/** 贴底返回：所有页面常驻屏幕底部（用户确认的样式），不随滚动消失。 */
-@Composable
-fun BottomBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        EdgeBack(onBack, Modifier.padding(bottom = 12.dp))
-    }
-}
-
-/** 列表内容底部额外留出返回胶囊的高度，滚动到底时末尾内容不会被按钮遮挡。 */
-fun backClearPadding(base: PaddingValues): PaddingValues = PaddingValues(
-    top = base.calculateTopPadding(),
-    bottom = base.calculateBottomPadding() + 64.dp,
-)
+/** 参考样式统一配色：浅紫蓝底 + 深藏青文字。 */
+private val BackBlue = Color(0xFFE9DDFF)
+private val BackInk = Color(0xFF1D192B)
 
 /** 拼装完整诊断日志：版本/机型信息 + weblogin_log.txt 全文 + crash.txt 全文（各设上限）。 */
 private fun buildFullLog(context: android.content.Context): String {
