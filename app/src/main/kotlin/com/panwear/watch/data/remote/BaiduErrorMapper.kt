@@ -35,7 +35,10 @@ object BaiduErrorMapper {
         401, 403 -> BaiduApiException(null, status, raw, ErrorAction.LOGIN, "登录凭证被拒绝，请重新登录", false)
         429 -> BaiduApiException(null, status, raw, ErrorAction.RETRY, "请求太频繁，请稍后再试", true)
         in 500..599 -> BaiduApiException(null, status, raw, ErrorAction.RETRY, "百度网盘服务暂时不可用，请重试", true)
-        else -> BaiduApiException(null, status, raw, ErrorAction.RETRY, "网络请求失败（HTTP $status）", true)
+        else -> {
+            val hint = raw?.take(80)?.takeIf { it.isNotBlank() && !it.trimStart().startsWith('{') && !it.trimStart().startsWith('<') }?.let { "：$it" } ?: ""
+            BaiduApiException(null, status, raw, ErrorAction.RETRY, "网络请求失败（HTTP $status）$hint", true)
+        }
     }
 
     fun fromIo(e: IOException): BaiduApiException =

@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -283,6 +284,11 @@ class BaiduPanApi @Inject constructor(
     // ---------- OAuth 设备码 ----------
 
     suspend fun requestDeviceCode(): DeviceCode = withContext(Dispatchers.IO) {
+        if (clientId().isBlank()) {
+            throw BaiduApiException(null, null, null,
+                com.panwear.watch.data.model.ErrorAction.RETRY,
+                "未配置百度 AppKey，设备码登录不可用。请在手机端使用「粘贴 BDUSS 登录」", true)
+        }
         val url = oauthUrl("oauth/2.0/device/code", mapOf(
             "response_type" to "device_code", "client_id" to clientId(), "scope" to BaiduConstants.SCOPE, "openapi" to "xpansdk"))
         val dto = getOAuthJson<DeviceCodeDto>(url)
@@ -340,7 +346,16 @@ class BaiduPanApi @Inject constructor(
         val req = Request.Builder().url(url).get().header("User-Agent", BaiduConstants.UA_WEB).build()
         okHttp.newCall(req).execute().use { resp ->
             val body = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) throw BaiduErrorMapper.fromHttp(resp.code, body)
+            if (!resp.isSuccessful) {
+                // OAuth 错误响应体是 JSON（如 invalid_client / invalid_scope），优先展示真实原因
+                val detail = runCatching {
+                    val obj = json.parseToJsonElement(body).jsonObject
+                    val err = obj["error"]?.jsonPrimitive?.contentOrNull
+                    val desc = obj["error_description"]?.jsonPrimitive?.contentOrNull
+                    listOfNotNull(err, desc).joinToString("：").takeIf { it.isNotBlank() }
+                }.getOrNull()
+                throw BaiduErrorMapper.fromHttp(resp.code, detail ?: body)
+            }
             return json.decodeFromString<T>(json.parseToJsonElement(body).jsonObject.toString())
         }
     }
