@@ -1,18 +1,27 @@
 package com.panwear.watch.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -56,13 +65,24 @@ fun PanChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
+    // 选中/取消选中时容器与文字颜色平滑渐变。
+    val container by animateColorAsState(
+        targetValue = if (selected) Lime else SurfaceHigh,
+        animationSpec = tween(durationMillis = 150),
+        label = "chipContainer",
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) Color.Black else TextMuted,
+        animationSpec = tween(durationMillis = 150),
+        label = "chipContent",
+    )
     Button(
         onClick = onClick,
         modifier = modifier.height(ButtonDefaults.CompactButtonHeight),
         shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (selected) Lime else SurfaceHigh,
-            contentColor = if (selected) Color.Black else TextMuted,
+            containerColor = container,
+            contentColor = content,
         ),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
     ) {
@@ -77,7 +97,7 @@ fun PanChip(
     }
 }
 
-// ---------- SplitToggleChip（自定义 M3E 分段开关） ----------
+// ---------- SplitToggleChip（分段开关：Lime 亮块随选中在两段之间滑动） ----------
 
 @Composable
 fun SplitToggleChip(
@@ -87,12 +107,55 @@ fun SplitToggleChip(
     onLabel: String = "开",
     offLabel: String = "关",
 ) {
-    Row(
-        modifier = modifier.clip(RoundedCornerShape(50)).background(SurfaceHigh),
-        verticalAlignment = Alignment.CenterVertically,
+    BoxWithConstraints(
+        modifier = modifier
+            .height(ButtonDefaults.CompactButtonHeight)
+            .clip(RoundedCornerShape(50))
+            .background(SurfaceHigh),
     ) {
-        PanChip(onLabel, selected = checked, modifier = Modifier.weight(1f)) { onCheckedChange(true) }
-        PanChip(offLabel, selected = !checked, modifier = Modifier.weight(1f)) { onCheckedChange(false) }
+        val half = maxWidth / 2
+        // 滑动指示块：选中「开」时贴左侧，「关」时滑到右侧，带缓动动画。
+        val thumbX by animateDpAsState(
+            targetValue = if (checked) 0.dp else half,
+            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+            label = "splitThumb",
+        )
+        Box(
+            modifier = Modifier
+                .offset(x = thumbX)
+                .width(half)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(50))
+                .background(Lime),
+        )
+        Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            SplitSegment(onLabel, active = checked, modifier = Modifier.weight(1f)) { onCheckedChange(true) }
+            SplitSegment(offLabel, active = !checked, modifier = Modifier.weight(1f)) { onCheckedChange(false) }
+        }
+    }
+}
+
+/** 分段开关的单段文字，激活时黑字（在 Lime 上），否则灰字，颜色随切换渐变。 */
+@Composable
+private fun SplitSegment(text: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val color by animateColorAsState(
+        targetValue = if (active) Color.Black else TextMuted,
+        animationSpec = tween(durationMillis = 150),
+        label = "segmentText",
+    )
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = color,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
