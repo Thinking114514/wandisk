@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
 fun FavoritesScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryViewModel = hiltViewModel()) {
     val list by vm.favorites.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
-    ScreenScaffold(scrollState = listState) { padding ->
+    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { Text("收藏", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
             if (list.isEmpty()) item { EmptyState("还没有收藏") }
@@ -43,7 +43,6 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryVi
                     PanListItem(item = item, onClick = { onOpen(item) }, modifier = Modifier.padding(horizontal = 6.dp))
                 }
             }
-            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
         }
     }
 }
@@ -53,7 +52,7 @@ fun RecentsScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryView
     val list by vm.recents.collectAsStateWithLifecycle()
     var undo by remember { mutableStateOf<RecentRecord?>(null) }
     val listState = rememberScalingLazyListState()
-    ScreenScaffold(scrollState = listState) { padding ->
+    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { Text("最近访问", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
             item { PanChip("清空记录", onClick = { vm.clearRecents() }, modifier = Modifier.padding(horizontal = 12.dp)) }
@@ -75,7 +74,6 @@ fun RecentsScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryView
                     PanListItem(item = item, onClick = { onOpen(item) }, modifier = Modifier.padding(horizontal = 6.dp))
                 }
             }
-            item { EdgeBack(onBack, Modifier.padding(top = 8.dp)) }
         }
     }
     LaunchedEffect(undo) {
