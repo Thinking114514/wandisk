@@ -46,8 +46,9 @@ fun LoginScreen(
     val settings by vm.settingsFlow.collectAsStateWithLifecycle()
     val deviceState by vm.deviceState.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
-    val pasteBduss = rememberRemoteInputLauncher("粘贴 BDUSS") { bduss ->
-        vm.loginWithCookies(bduss, null)
+    val pasteBduss = rememberRemoteInputLauncher("粘贴 BDUSS 或完整 Cookie") { raw ->
+        // 兼容多种粘贴内容：裸 BDUSS 值、"BDUSS=xxx;"、整段 Cookie（含 STOKEN）、甚至整条 URL。
+        vm.loginWithCookies(raw.parseCookieKey("BDUSS") ?: raw.trim(), raw.parseCookieKey("STOKEN"))
     }
 
     // 仅在真正登录成功后自动进入主页。
@@ -151,3 +152,7 @@ private fun DeviceCodeSection(state: DeviceAuthState, onStart: () -> Unit, onRes
         }
     }
 }
+
+/** 从任意粘贴文本（裸值 / key=value / 整段 Cookie / URL）中抽取指定 Cookie 键的值。 */
+private fun String.parseCookieKey(key: String): String? =
+    Regex("$key=([^;\\s\"'&]+)", RegexOption.IGNORE_CASE).find(this)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
