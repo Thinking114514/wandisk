@@ -41,10 +41,12 @@
             android:exported="false"
             android:theme="@style/Theme.PanWear" />
 
-        <!-- GeckoView 原生崩溃上报：崩溃时由 Gecko 拉起，写入 weblogin_log.txt -->
+        <!-- GeckoView 原生崩溃上报：必须在独立进程（GeckoView 强制要求，
+             否则主进程崩溃时服务一起死、无法上报），写入 weblogin_log.txt -->
         <service
             android:name=".ui.login.GeckoCrashService"
-            android:exported="false" />
+            android:exported="false"
+            android:process=":gecko_crash" />
 
         <provider
             android:name="androidx.startup.InitializationProvider"

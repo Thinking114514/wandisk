@@ -286,11 +286,15 @@ class WatchWebLoginActivity : ComponentActivity() {
                 .crashHandler(GeckoCrashService::class.java) // native 崩溃 -> 写日志
                 .build()
             // 进程内单例：已创建过则取现有实例，否则用精简配置创建。
-            geckoRuntime ?: GeckoRuntime.create(applicationContext, geckoSettings).also {
+            // 若上次 create 抛异常但 Gecko 内部已占用单例槽位，getDefault 可把
+            // 那个实例取回，避免 "Only one GeckoRuntime instance is allowed" 连锁。
+            val existing = geckoRuntime ?: runCatching { GeckoRuntime.getDefault(applicationContext) }.getOrNull()
+            existing ?: GeckoRuntime.create(applicationContext, geckoSettings).also {
                 geckoRuntime = it
             }
         } catch (e: Exception) {
             log("GeckoRuntime 创建失败: $e")
+            File(filesDir, "gecko_running.flag").runCatching { delete() }
             showFatal("内置浏览器引擎启动失败", e)
             return
         }
