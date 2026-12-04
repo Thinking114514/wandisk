@@ -200,14 +200,24 @@ class WatchWebLoginActivity : ComponentActivity() {
         web = null
         statusView.text = "正在启动内置浏览器引擎（Gecko）…\n首次启动需要数秒。"
         val runtime = try {
-            // getDefault = 取已有实例，否则以默认配置创建（进程内单例）。
-            GeckoRuntime.getDefault(applicationContext)
+            // 手表只有 2GB 内存且固件跑 32 位进程，Gecko 默认配置会同时拉起
+            // Fission 内容进程 + 扩展进程，加载 libxul 时直接 OOM 被杀。
+            // 这里用精简配置：关 Fission、关扩展独立进程、限制进程数。
+            val geckoSettings = org.mozilla.geckoview.GeckoRuntimeSettings.Builder()
+                .fissionEnabled(false)
+                .extensionsProcessEnabled(false)
+                .javaScriptEnabled(true)
+                .build()
+            // 进程内单例：已创建过则取现有实例，否则用上面的精简配置创建。
+            geckoRuntime ?: GeckoRuntime.create(applicationContext, geckoSettings).also {
+                geckoRuntime = it
+            }
         } catch (e: Exception) {
             log("GeckoRuntime 创建失败: $e")
             showFatal("内置浏览器引擎启动失败", e)
             return
         }
-        log("GeckoRuntime 就绪")
+        log("GeckoRuntime 就绪（精简配置：fission=off, extProcess=off）")
 
         val settings = GeckoSessionSettings.Builder()
             .useTrackingProtection(false)
@@ -374,6 +384,10 @@ class WatchWebLoginActivity : ComponentActivity() {
 
     private companion object {
         const val KEY_SAVED = "watch_web_login_saved"
+
+        // GeckoRuntime 是进程内单例，需自行缓存（GeckoRuntime.getInstance() 包级可见，外部访问不到）
+        @Volatile
+        var geckoRuntime: GeckoRuntime? = null
 
         // 与真机浏览器一致的完整手机 UA（部分手表 UA 过短会被百度判为异常客户端）。
         const val MOBILE_UA =
