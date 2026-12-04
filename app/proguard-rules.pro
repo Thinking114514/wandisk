@@ -26,7 +26,3 @@
 # WebView 登录：保留 webkit 子类与回调（防 R8 优化边界问题）
 -keep class * extends android.webkit.WebViewClient { *; }
 -keep class * extends android.webkit.WebChromeClient { *; }
-
-# GeckoView：捆绑的 snakeyaml 引用了 Android 不存在的 java.beans（仅编译期依赖，运行时不会走到）
--dontwarn java.beans.**
--dontwarn org.yaml.snakeyaml.**

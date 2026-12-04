@@ -23,8 +23,8 @@ android {
         applicationId = "com.panwear.watch"
         minSdk = 30
         targetSdk = 35
-        versionCode = 46
-        versionName = "1.5.14"
+        versionCode = 47
+        versionName = "1.5.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BAIDU_CLIENT_ID", "\"" + prop("baidu.client.id") + "\"")
         buildConfigField("String", "BAIDU_CLIENT_SECRET", "\"" + prop("baidu.client.secret") + "\"")
@@ -41,9 +41,8 @@ android {
         }
     }
 
-    // 按 ABI 拆分：GeckoView 原生库巨大（全 ABI 打包 APK 会几百 MB）。
-    // 手表固件 ABI 不统一：有的声明 arm64-v8a，有的只声明 armeabi-v7a；
-    // 打包错 ABI 会直接报「应用与您的手机不兼容」。两个包体积都在可传输范围。
+    // 按 ABI 拆分：v1.5.14 及之前 GeckoView 原生库巨大（全 ABI 几百 MB）必须拆分；
+    // 移除 Gecko 后已无原生库，但保留拆分以防将来 reintroduce 原生依赖时踩 ABI 坑。
     splits {
         abi {
             isEnable = true
@@ -58,7 +57,7 @@ android {
         compose = true
         buildConfig = true
     }
-    // GeckoView 的类库会让 lintVital 崩溃（lint 自身 bug），自用分发关闭 release lint
+    // 自用分发关闭 release lint（lintVital 曾因三方库崩溃）
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -81,8 +80,7 @@ android {
             "META-INF/INDEX.LIST",
             "META-INF/DEPENDENCIES"
         )
-        // 压缩存储 .so：libxul.so 有 143MB，不压缩 APK 会到 173MB；
-        // 压缩后 APK 体积大幅缩小（安装时解压，占用略增但便于传输）。
+        // 压缩存储 .so：原生库较大时不压缩 APK 体积会翻倍（GeckoView 时代的经验值）。
         jniLibs.useLegacyPackaging = true
     }
 }
@@ -130,9 +128,8 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.wear)
     implementation(libs.androidx.wear.input)
-    // GeckoView 140 ESR：内置 Mozilla 浏览器引擎。部分手表固件（如 SM-L3150）
-    // 不带 Android System WebView，网页登录依赖该引擎兜底。AAR 自带混淆规则。
-    implementation("org.mozilla.geckoview:geckoview:140.0.20250707120347")
+    // v1.5.15 起移除 GeckoView（81MB → ~4MB）：低内存手表加载登录页必被 LMK 杀死，
+    // 网页登录依赖系统 WebView（固件缺失时提示改用粘贴 BDUSS/STOKEN）。
     // 说明：不引入 com.google.android.gms / play-services-wearable，
     // 本应用零 Google 框架依赖，可在无 GMS 的 Wear OS / 类 Wear 手表上独立运行。
 

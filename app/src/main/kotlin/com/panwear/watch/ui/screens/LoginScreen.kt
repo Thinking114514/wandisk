@@ -66,8 +66,8 @@ fun LoginScreen(
     // 登录反馈：粘贴登录失败时此前完全静默，用户只能回主页看到报错，这里就地显示原因。
     var loginFeedback by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { vm.messages.collect { loginFeedback = it } }
-    // Gecko 网页登录在部分低内存手表（如 SM-L3150）上会 OOM 闪退，收进二级菜单，
-    // 一级只保留更可靠的「粘贴 BDUSS/STOKEN」。
+    // 手表内网页登录依赖系统 WebView（部分固件缺失，缺失时页面会提示改用粘贴登录），
+    // 收进二级菜单，一级只保留最可靠的「粘贴 BDUSS/STOKEN」。
     var showWebLogin by remember { mutableStateOf(false) }
 
     // 仅在真正登录成功后自动进入主页。
@@ -80,11 +80,11 @@ fun LoginScreen(
     ScreenScaffold(scrollState = listState) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             if (showWebLogin) {
-                // 二级菜单：手表内网页登录（Gecko），标注实验性以免用户误当主用方式。
+                // 二级菜单：手表内网页登录，依赖系统 WebView 组件（部分固件缺失）。
                 item {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                        Text("网页登录（实验性）", style = MaterialTheme.typography.titleLarge, color = Lime)
-                        Text("部分手表会闪退，不建议作为主用方式", style = MaterialTheme.typography.bodySmall, color = Coral)
+                        Text("网页登录", style = MaterialTheme.typography.titleLarge, color = Lime)
+                        Text("需要手表带系统 WebView 组件", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                         Spacer(Modifier.height(12.dp))
                     }
                 }
@@ -166,10 +166,10 @@ private fun WatchWebLoginSection(
 ) {
     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (showWebLoginEntry) {
-            // 二级页面：真正触发手表内 Gecko 网页登录。
+            // 二级页面：真正触发手表内网页登录（系统 WebView）。
             Text("在手表内打开百度登录页", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
-            Text("需内置浏览器引擎，部分手表内存不足会闪退。登录成功后自动捕获凭证。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text("依赖系统 WebView 组件；若本机未内置（部分手表固件缺失），会提示改用粘贴方式。登录成功后自动捕获凭证。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
             Spacer(Modifier.height(12.dp))
             Button(onClick = onWebLogin, modifier = Modifier.fillMaxWidth()) { Text("手机号登录（短信验证码）") }
         } else {

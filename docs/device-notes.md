@@ -3,6 +3,23 @@
 > 用户主力测试机：三星 Galaxy Watch7 44mm LTE（SM-L3150，Exynos W1000，Android 16 / API 36，Wear OS）。
 > 以下是真机实测得出的硬性结论，后续构建与发版**务必遵守**。
 
+## GeckoView 已移除（2026-12-05 v1.5.15）
+
+- v1.5.10~v1.5.13 连续 4 版省内存优化（关 Fission、关扩展进程、18 项 pref、largeHeap、
+  crashHandler 独立进程）后，真机日志仍是**启动后 ~16.2s（16154/16233ms）进程终止**，
+  崩溃前后无 `onFirstContentfulPaint`/`onCrash`/`onKill`/`[GECKO-CRASH]` 任何回调，
+  `crash.txt` 为空 → 整个进程被系统 LMK SIGKILL（OOM）。**32 位小内存手表加载
+  wappass 登录页必然 OOM，代码层无法根治。**
+- v1.5.15 彻底移除 GeckoView（含 Mozilla Maven、内置 WebExtension、crash 服务），
+  APK 从 81MB 回到 **3.9MB**。`WatchWebLoginActivity` 只依赖系统 WebView；
+  固件缺失组件时页面直接引导「粘贴 BDUSS / STOKEN」。
+- 「外部浏览器抓 Cookie」不可行：Cookie 沙箱隔离 + BDUSS HttpOnly，第三方 App 无 API。
+- 恢复网页登录的唯一路径：给手表**侧载官方 WebView Provider APK**（com.google.android.webview
+  等，需与固件 config_webview_packages 匹配、Trichrome 结构需成套安装、必须 32 位变体）。
+  成功后本 App 无需改代码即可用（WebView 优先逻辑保留）。
+- 主力登录方式定为「粘贴 BDUSS + STOKEN」，配套手机端「腕盘 · 登录助手」（phone 模块，
+  手机 WebView 登录 → 抓 BDUSS/STOKEN → 复制完整 Cookie，1.4MB，无 GMS 依赖）。
+
 ## ABI（2026-12-04 实测确认）
 
 - **手表固件实际使用 32 位 `armeabi-v7a` 用户空间**——用户确认 `腕盘-watch-standalone-v1.5.10-armv7.apk`（versionCode 42）安装成功。

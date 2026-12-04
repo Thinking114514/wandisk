@@ -14,11 +14,6 @@ dependencyResolutionManagement {
     repositories {
         maven { url = uri("https://maven.aliyun.com/repository/google") }
         maven { url = uri("https://maven.aliyun.com/repository/central") }
-        // GeckoView（内置浏览器引擎）仅发布在 Mozilla 官方 Maven 仓库
-        maven {
-            url = uri("https://maven.mozilla.org/maven2")
-            content { includeGroup("org.mozilla.geckoview") }
-        }
         google()
         mavenCentral()
     }
