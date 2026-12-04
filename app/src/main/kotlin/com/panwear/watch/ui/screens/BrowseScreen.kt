@@ -134,7 +134,7 @@ fun BrowseScreen(
                 if (state.error != null) {
                     item {
                         Text(
-                            "网络异常，以下为缓存内容（可能过期）",
+                            "实时列表加载失败：${state.error?.message}\n以下为缓存内容（可能过期）",
                             style = MaterialTheme.typography.labelSmall,
                             color = Coral,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),

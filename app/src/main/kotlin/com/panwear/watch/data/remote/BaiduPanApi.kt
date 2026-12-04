@@ -38,6 +38,7 @@ class BaiduPanApi @Inject constructor(
     private val service: BaiduPanService,
     private val okHttp: OkHttpClient,
     private val tokenStore: TokenStore,
+    private val apiLog: com.panwear.watch.util.ApiLog,
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -73,17 +74,26 @@ class BaiduPanApi @Inject constructor(
                         val obj = json.parseToJsonElement(body).jsonObject
                         val errno = obj["errno"]?.jsonPrimitive?.int ?: 0
                         if (errno == 0) return@withContext obj
+                        apiLog.append(path, "HTTP 200 errno=$errno body=${body.take(200)}")
                         throw BaiduErrorMapper.fromErrno(errno, body, resp.code())
                     } else {
                         val obj = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
                         val errno = obj?.get("errno")?.jsonPrimitive?.int
-                        if (errno != null && errno != 0) throw BaiduErrorMapper.fromErrno(errno, body, resp.code())
+                        if (errno != null && errno != 0) {
+                            apiLog.append(path, "HTTP ${resp.code()} errno=$errno body=${body.take(200)}")
+                            throw BaiduErrorMapper.fromErrno(errno, body, resp.code())
+                        }
+                        apiLog.append(path, "HTTP ${resp.code()} body=${body.take(200)}")
                         throw BaiduErrorMapper.fromHttp(resp.code(), body)
                     }
                 } catch (e: BaiduApiException) {
+                    if (e.httpStatus != null || e.message?.contains("errno") == true) {
+                        apiLog.append(path, "异常重试: ${e.message}")
+                    }
                     if (!e.retryable) throw e
                     last = e
                 } catch (e: IOException) {
+                    apiLog.append(path, "IO异常: ${e.javaClass.simpleName} ${e.message}")
                     last = e
                 }
             }

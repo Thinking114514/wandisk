@@ -71,6 +71,7 @@ fun SettingsScreen(
                     }.getOrDefault("（读取 $name 失败）")
                 }
                 "── weblogin_log.txt ──\n" + readTail("weblogin_log.txt", 2000) +
+                    "\n\n── api_log.txt ──\n" + readTail("api_log.txt", 2500) +
                     "\n\n── crash.txt ──\n" + readTail("crash.txt", 1000)
             }
         }
@@ -139,7 +140,7 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.5.6（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.5.7（手表独立版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
@@ -206,6 +207,9 @@ private fun buildFullLog(context: android.content.Context): String {
         appendLine("── weblogin_log.txt ──")
         appendLine(readAll("weblogin_log.txt", 300_000))
         appendLine()
+        appendLine("── api_log.txt ──")
+        appendLine(readAll("api_log.txt", 100_000))
+        appendLine()
         appendLine("── crash.txt ──")
         appendLine(readAll("crash.txt", 150_000))
     }
@@ -227,7 +231,7 @@ private fun shareFullLog(context: android.content.Context) {
 }
 
 private fun clearLogs(context: android.content.Context) {
-    listOf("weblogin_log.txt", "crash.txt").forEach { name ->
+    listOf("weblogin_log.txt", "api_log.txt", "crash.txt").forEach { name ->
         runCatching { java.io.File(context.filesDir, name).writeText("") }
     }
 }
