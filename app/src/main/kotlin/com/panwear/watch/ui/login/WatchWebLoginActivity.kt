@@ -2,6 +2,7 @@ package com.panwear.watch.ui.login
 
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -27,16 +28,27 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
+import org.json.JSONObject
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.WebExtension
 
 /**
- * 手表独立登录（v3）：百度官方「手机版登录页」，支持 手机号+短信验证码 / 账号密码。
+ * 手表独立登录（v4）：百度官方「手机版登录页」，支持 手机号+短信验证码 / 账号密码。
  * 登录成功后从 Cookie 捕获 BDUSS / STOKEN 加密保存，全程无需手机伴侣 App。
  *
- * v3 健壮性：
- *  - 全生命周期写 filesDir/weblogin_log.txt（设置页可查看），任何异常路径可定位；
- *  - WebView 初始化 / loadUrl / 渲染进程崩溃 / 页面加载错误全部捕获并**在页面上显示原因**；
- *  - 渲染进程崩溃时把死亡的 WebView 移出视图树（不移除会触发框架级崩溃）；
- *  - 仅登录成功才自动关闭，其余情况一律停留并显示错误 + 重试按钮。
+ * v4 双引擎：
+ *  - 优先使用系统 WebView；
+ *  - 部分手表固件（如 SM-L3150）不内置 WebView 组件 → 自动降级 **GeckoView**（内置
+ *    Mozilla 引擎，随 APK 打包，不依赖系统组件）；
+ *  - Gecko 引擎下 HttpOnly 的 BDUSS 由内置 WebExtension（cookies 权限）经
+ *    runtime 消息通道回传，见 assets/mozilla_extensions/panwear-login/。
+ *
+ * 日志：全生命周期写 filesDir/weblogin_log.txt（设置页可查看）。
  */
 @AndroidEntryPoint
 class WatchWebLoginActivity : ComponentActivity() {
@@ -45,6 +57,7 @@ class WatchWebLoginActivity : ComponentActivity() {
 
     private var saved = false
     private var web: WebView? = null
+    private var geckoSession: GeckoSession? = null
     private lateinit var root: LinearLayout
     private lateinit var progressBar: ProgressBar
     private lateinit var statusView: TextView
@@ -89,18 +102,8 @@ class WatchWebLoginActivity : ComponentActivity() {
         val created = runCatching { createWebView() }
         if (created.isFailure) {
             val e = created.exceptionOrNull()
-            log("WebView 创建失败: $e")
-            if (e is UnsupportedOperationException) {
-                // 设备缺少 WebView 实现（部分手表固件不内置 Android System WebView），
-                // 无法在表上打开网页登录，给出替代流程引导。
-                showFatal(
-                    "本手表缺少 WebView 组件，无法网页登录",
-                    null,
-                    guidance = "替代方案：\n1. 在手机浏览器打开 pan.baidu.com 登录\n2. 复制 Cookie 里的 BDUSS（可加 STOKEN）\n3. 回到腕盘登录页选「粘贴 BDUSS 登录」",
-                )
-            } else {
-                showFatal("WebView 初始化失败", e)
-            }
+            log("WebView 创建失败: $e → 尝试 GeckoView 内置引擎兜底")
+            startGecko()
             return
         }
         log("WebView 创建成功")
@@ -110,8 +113,8 @@ class WatchWebLoginActivity : ComponentActivity() {
 
         val loadResult = runCatching { web?.loadUrl(LOGIN_URL) }
         if (loadResult.isFailure) {
-            log("loadUrl 失败: ${loadResult.exceptionOrNull()}")
-            showFatal("登录页加载调用失败", loadResult.exceptionOrNull())
+            log("loadUrl 失败: ${loadResult.exceptionOrNull()} → 尝试 GeckoView 兜底")
+            startGecko()
         } else {
             log("loadUrl($LOGIN_URL) 已发起")
         }
@@ -190,12 +193,111 @@ class WatchWebLoginActivity : ComponentActivity() {
         return w
     }
 
+    // ─────────────────────────── GeckoView 兜底引擎 ───────────────────────────
+
+    private fun startGecko() {
+        web?.apply { runCatching { destroy() } }
+        web = null
+        statusView.text = "正在启动内置浏览器引擎（Gecko）…\n首次启动需要数秒。"
+        val runtime = try {
+            // getDefault = 取已有实例，否则以默认配置创建（进程内单例）。
+            GeckoRuntime.getDefault(applicationContext)
+        } catch (e: Exception) {
+            log("GeckoRuntime 创建失败: $e")
+            showFatal("内置浏览器引擎启动失败", e)
+            return
+        }
+        log("GeckoRuntime 就绪")
+
+        val settings = GeckoSessionSettings.Builder()
+            .useTrackingProtection(false)
+            // 手机版 UA：百度据此返回支持「手机号 + 短信验证码」的登录页。
+            .userAgentOverride(MOBILE_UA)
+            .build()
+        val session = GeckoSession(settings)
+        geckoSession = session
+
+        session.progressDelegate = object : GeckoSession.ProgressDelegate {
+            override fun onPageStart(session: GeckoSession, url: String) {
+                log("gecko onPageStart url=$url")
+                progressBar.visibility = ViewGroup.VISIBLE
+            }
+
+            override fun onPageStop(session: GeckoSession, success: Boolean) {
+                log("gecko onPageStop success=$success")
+                progressBar.visibility = ViewGroup.GONE
+                if (success) {
+                    // 凭证主要由扩展的轮询/事件上报，这里只是记录状态。
+                    if (!saved && statusView.text.toString().startsWith("正在")) {
+                        statusView.text = "登录页已打开。\n在手机号登录并成功后，本页会自动保存凭证并返回。"
+                    }
+                } else {
+                    statusView.text = "页面加载失败，请点下方「重试」。"
+                }
+            }
+
+            override fun onProgressChange(session: GeckoSession, progress: Int) {
+                progressBar.visibility = if (progress in 1..99) ViewGroup.VISIBLE else ViewGroup.GONE
+            }
+        }
+
+        session.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onLoadRequest(session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest): GeckoResult<AllowOrDeny> {
+                val host = runCatching { Uri.parse(request.uri).host }.getOrNull()
+                val blocked = host?.endsWith("baidu.com") != true
+                log("gecko onLoadRequest host=$host blocked=$blocked")
+                return if (blocked) GeckoResult.deny() else GeckoResult.allow()
+            }
+        }
+
+        // 内置扩展：捕获 HttpOnly 的 BDUSS/STOKEN 并回传。
+        runCatching {
+            runtime.webExtensionController
+                .ensureBuiltIn(EXT_LOCATION, EXT_ID)
+                .accept { ext ->
+                    log("扩展已装载 id=${ext?.id}")
+                    ext?.setMessageDelegate(object : WebExtension.MessageDelegate {
+                        override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any>? {
+                            if (message is JSONObject && message.optString("type") == "cookies") {
+                                val bduss = message.optString("bduss")
+                                val stoken = message.optString("stoken").takeIf { it.isNotBlank() && it != "null" }
+                                log("扩展回传凭证 bduss=${bduss.length} stoken=${stoken != null}")
+                                if (bduss.isNotBlank()) onCredentialsCaptured(bduss, stoken)
+                            }
+                            return null
+                        }
+                    }, "browser.runtime")
+                }
+        }.onFailure { log("装载 Cookie 扩展失败: ${it}") }
+
+        val view = GeckoView(this)
+        root.addView(view, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f,
+        ))
+        try {
+            session.open(runtime)
+            view.setSession(session)
+            session.loadUri(LOGIN_URL)
+            log("gecko loadUri($LOGIN_URL) 已发起")
+        } catch (e: Exception) {
+            log("gecko 启动失败: $e")
+            showFatal("内置浏览器引擎启动失败", e)
+        }
+    }
+
+    // ────────────────────────────── 共用逻辑 ──────────────────────────────
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_SAVED, saved)
     }
 
     override fun onDestroy() {
+        geckoSession?.let { s ->
+            runCatching { s.stop() }
+            runCatching { s.close() }
+        }
+        geckoSession = null
         web?.apply {
             runCatching { stopLoading() }
             runCatching { destroy() }
@@ -204,14 +306,13 @@ class WatchWebLoginActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** 页面每次加载完成后检查 Cookie，出现 BDUSS 即视为登录成功。 */
+    /** WebView 路径：从 CookieManager 读取并捕获凭证。 */
     private fun tryCaptureCredentials(from: String) {
         if (saved) return
         val cookie = runCatching {
             CookieManager.getInstance().getCookie("https://pan.baidu.com/")
         }.onFailure { log("getCookie 失败($from): ${it.message}") }.getOrNull() ?: return
-        val bduss = cookie.param("BDUSS")
-        if (bduss == null) {
+        val bduss = cookie.param("BDUSS") ?: run {
             if (from == "onPageFinished") {
                 val names = cookie.split(";").mapNotNull { it.trim().substringBefore('=').takeIf { k -> k.isNotBlank() } }
                 log("未捕获 BDUSS($from)，现有 Cookie 键: $names")
@@ -220,6 +321,12 @@ class WatchWebLoginActivity : ComponentActivity() {
         }
         val stoken = cookie.param("STOKEN")
         log("捕获 BDUSS($from) len=${bduss.length} stoken=${stoken != null}")
+        onCredentialsCaptured(bduss, stoken)
+    }
+
+    /** 凭证捕获完成（WebView / Gecko / 扩展三条路径共用）。 */
+    private fun onCredentialsCaptured(bduss: String, stoken: String?) {
+        if (saved) return
         saved = true
         runCatching { tokenStore.saveCookie(bduss, stoken) }
             .onSuccess {
@@ -251,15 +358,13 @@ class WatchWebLoginActivity : ComponentActivity() {
         statusView.text = msg
         Toast.makeText(this, title, Toast.LENGTH_LONG).show()
 
-        if (web == null) {
-            val retry = Button(this).apply {
-                text = "重试"
-                setOnClickListener { recreate() }
-            }
-            root.addView(retry, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { gravity = Gravity.CENTER })
+        val retry = Button(this).apply {
+            text = "重试"
+            setOnClickListener { recreate() }
         }
+        root.addView(retry, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { gravity = Gravity.CENTER })
     }
 
     private fun String.param(key: String): String? =
@@ -279,5 +384,9 @@ class WatchWebLoginActivity : ComponentActivity() {
         // 登录成功后跳回网盘域，BDUSS/STOKEN 落在该域 Cookie 中。
         const val LOGIN_URL =
             "https://wappass.baidu.com/passport/?login&tpl=netdisk&u=https%3A%2F%2Fpan.baidu.com%2F"
+
+        // 内置 Cookie 捕获扩展：与 manifest.json 的 browser_specific_settings.gecko.id 一致。
+        const val EXT_LOCATION = "resource://android/assets/mozilla_extensions/panwear-login"
+        const val EXT_ID = "panwear-login@panwear.watch"
     }
 }

@@ -23,9 +23,14 @@ android {
         applicationId = "com.panwear.watch"
         minSdk = 30
         targetSdk = 35
-        versionCode = 40
-        versionName = "1.5.8"
+        versionCode = 41
+        versionName = "1.5.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // GeckoView 原生库按 ABI 打包，仅保留 arm64（SM-L3150 为 arm64 设备，
+        // 全 ABI 会使 APK 膨胀到数百 MB）
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
         buildConfigField("String", "BAIDU_CLIENT_ID", "\"" + prop("baidu.client.id") + "\"")
         buildConfigField("String", "BAIDU_CLIENT_SECRET", "\"" + prop("baidu.client.secret") + "\"")
     }
@@ -45,6 +50,11 @@ android {
         compose = true
         buildConfig = true
     }
+    // GeckoView 的类库会让 lintVital 崩溃（lint 自身 bug），自用分发关闭 release lint
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -63,6 +73,9 @@ android {
             "META-INF/INDEX.LIST",
             "META-INF/DEPENDENCIES"
         )
+        // 压缩存储 .so：libxul.so 有 143MB，不压缩 APK 会到 173MB；
+        // 压缩后 APK 体积大幅缩小（安装时解压，占用略增但便于传输）。
+        jniLibs.useLegacyPackaging = true
     }
 }
 
@@ -109,6 +122,9 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.wear)
     implementation(libs.androidx.wear.input)
+    // GeckoView 140 ESR：内置 Mozilla 浏览器引擎。部分手表固件（如 SM-L3150）
+    // 不带 Android System WebView，网页登录依赖该引擎兜底。AAR 自带混淆规则。
+    implementation("org.mozilla.geckoview:geckoview:140.0.20250707120347")
     // 说明：不引入 com.google.android.gms / play-services-wearable，
     // 本应用零 Google 框架依赖，可在无 GMS 的 Wear OS / 类 Wear 手表上独立运行。
 
