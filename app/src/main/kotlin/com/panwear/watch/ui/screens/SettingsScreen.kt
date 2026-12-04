@@ -38,7 +38,6 @@ import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import com.panwear.watch.data.model.LoginMode
 import com.panwear.watch.ui.components.PanChip
 import com.panwear.watch.ui.components.SplitToggleChip
 import com.panwear.watch.ui.theme.Coral
@@ -93,18 +92,6 @@ fun SettingsScreen(
                 }
             }
             item { SectionTitle("登录") }
-            item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("登录方式", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
-                    Spacer(Modifier.height(4.dp))
-                    SplitToggleChip(
-                        checked = state.loginMode == LoginMode.DEVICE_CODE,
-                        onCheckedChange = { vm.setLoginMode(if (it) LoginMode.DEVICE_CODE else LoginMode.WATCH_WEBVIEW) },
-                        onLabel = "设备码", offLabel = "手表登录",
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     if (state.isLoggedIn) {

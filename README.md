@@ -38,22 +38,21 @@ app/src/main/kotlin/com/panwear/watch/
    baidu.client.id=你的AppKey
    baidu.client.secret=你的SecretKey
    ```
-3. 设备码模式回调/轮询无需自建服务端；`client_id`/`client_secret` 会被写进 `BuildConfig`。
+3. 主用登录（粘贴 BDUSS/STOKEN）**不需要** AppKey/SecretKey；这两项仅为兼容早期 OAuth 会话的 token 刷新而保留在 `BuildConfig`，
+   可留空，不影响正常登录。
 
-> 风险：`client_secret` 打进 APK 无法真正保密，公开分发会被提取。正式产品应改由**服务端代理**持有 SecretKey，
-> 手表只向你的服务端交换 access_token。个人自用可接受此风险。
+> 风险：若填写了 `client_secret`，它会被打进 APK 无法真正保密。既然设备码登录已移除且主用方式不需要它，建议留空。
 
 ## 如何登录
 
 - **粘贴 BDUSS/STOKEN（推荐，最稳定）**：在手机装「腕盘 · 登录助手」→ 打开百度网盘登录 → 自动抓取 BDUSS/STOKEN →
   点「复制完整 Cookie」→ 手表「登录腕盘 → 粘贴 BDUSS / STOKEN」粘贴。手机助手源码在 `phone/` 模块，独立分发、无需 GMS。
-- **设备码模式**：登录页切到「设备码」→ 点「获取设备码」→ 在任意设备浏览器打开 `verification_url` 输入用户码完成授权，手表轮询自动换 token。
-- **手机号登录（实验性，收在二级菜单）**：登录页「网页登录（实验性）›」→ 手表内 Gecko 引擎打开百度登录页。
-  国行三星手表（如 SM-L3150）无系统 WebView 且内存小，内置 Gecko 加载登录页易 OOM 闪退，连续崩溃会熔断并引导改用粘贴方式；不作为主用登录方式。
+- **手机号登录（实验性，收在二级菜单）**：登录页「网页登录（实验性）›」→ 用手表系统 WebView 打开百度登录页。
+  国行三星手表（如 SM-L3150）出厂无系统 WebView，点进去会提示改用粘贴方式；不作为主用登录方式。
 - **Mock 模式**：设置里开启「体验模式」即可用内置演示数据体验全部功能。
 
-> 说明：设备码（openapi）只拿到 access_token，其文件接口仅能访问 `/apps/{appname}`；
-> 浏览个人网盘根目录需 BDUSS（手表网页登录或手动粘贴获得）。这是百度开放平台的权限边界，不是本应用的 bug。
+> 说明：设备码登录（openapi）已从 v1.5.16 起移除——它只能访问 `/apps/{appname}` 目录，看不了网盘根目录，且用户体验差。
+> 浏览个人网盘需 BDUSS/STOKEN，通过手机助手抓取后粘贴获得。
 
 ## 编译运行
 ```bash
@@ -70,7 +69,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ## 已知限制与 TODO（未假装验证的字段）
-- 设备码 token 轮询参数 `code`、`openapi=xpansdk` 依据官方 PHP SDK 与文档推断，未在真机二次确认。
 - 网页 `api/membership/user`（会员状态）非官方文档，见 `BaiduDtos.kt` 中 TODO 抓包方法。
 - 分享、下载直链、上传（precreate/superfile2/create）等字段均以网页抓包为参照，见 `docs/api-map.md` 每行的「验证方法」。
 - 上传域名应通过「获取上传域名」接口获取，代码中 `d.pcs.baidu.com` 仅为示例，勿在生产固定。

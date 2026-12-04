@@ -2,6 +2,11 @@
 
 生成时间：2026-12-02 · 目标：把本项目转移到另一台设备继续开发。
 
+> **最新状态（v1.5.16）**：下方历史记录中提到的 `DEVICE_CODE` 设备码登录**已移除**，`LoginMode`/`loginMode`
+> 设置项也已删除；现行登录方式为「粘贴 BDUSS/STOKEN（主用）」+「网页登录（系统 WebView，实验性，二级菜单）」。
+> `phone/` 模块已重新启用为「腕盘 · 登录助手」（独立凭证抓取工具，非 GMS 伴侣）。GeckoView 曾短暂引入后因 OOM 移除。
+> 下文为 2026-12-02 时点快照，仅作历史参考。
+
 ## 2026-12-02 之后的重要变更（去 Google 框架 + 手表独立登录）
 
 - 移除全部 GMS 依赖：`play-services-wearable`、`kotlinx-coroutines-play-services` 已从

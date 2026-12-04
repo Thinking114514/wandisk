@@ -1,18 +1,10 @@
 package com.panwear.watch.data.repository
 
 import com.panwear.watch.data.model.AccountInfo
-import com.panwear.watch.data.model.DeviceCode
 import com.panwear.watch.data.model.PanItem
 import com.panwear.watch.data.model.PanPage
 import com.panwear.watch.data.model.QuotaInfo
 import com.panwear.watch.data.model.ShareInfo
-
-sealed interface PollOutcome {
-    data object Pending : PollOutcome
-    data object Success : PollOutcome
-    data class Denied(val message: String) : PollOutcome
-    data class Failed(val message: String) : PollOutcome
-}
 
 interface PanRepository {
     suspend fun list(path: String, start: Int, limit: Int, order: String): PanPage
@@ -31,8 +23,6 @@ interface PanRepository {
     suspend fun cancelShare(shareId: String)
     suspend fun resolveDownload(fsId: Long): String
     suspend fun previewText(item: PanItem, maxBytes: Long): String
-    suspend fun requestDeviceCode(): DeviceCode
-    suspend fun pollDeviceToken(deviceCode: String): PollOutcome
     suspend fun loginWithCookies(bduss: String, stoken: String?)
     suspend fun logout()
 }

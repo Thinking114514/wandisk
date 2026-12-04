@@ -1,7 +1,6 @@
 package com.panwear.watch.data.repository
 
 import com.panwear.watch.data.model.AccountInfo
-import com.panwear.watch.data.model.DeviceCode
 import com.panwear.watch.data.model.PanCategory
 import com.panwear.watch.data.model.PanItem
 import com.panwear.watch.data.model.PanPage
@@ -18,13 +17,12 @@ import javax.inject.Singleton
 
 /**
  * 无真实账号也能跑通的演示数据源。目录树保存在内存，操作即时生效，
- * 分页 / 搜索 / 分享 / 设备码 / 容量均模拟，供 UI 全流程验证。
+ * 分页 / 搜索 / 分享 / 容量均模拟，供 UI 全流程验证。
  */
 @Singleton
 class MockPanRepository @Inject constructor() : PanRepository {
     private val state: MutableStateFlow<MutableMap<String, MutableList<PanItem>>> = MutableStateFlow(buildTree())
     val tree: StateFlow<Map<String, List<PanItem>>> get() = state.asStateFlow()
-    private var pollCount = 0
 
     override suspend fun list(path: String, start: Int, limit: Int, order: String): PanPage {
         delay(150)
@@ -121,17 +119,6 @@ class MockPanRepository @Inject constructor() : PanRepository {
             appendLine()
             appendLine("> 引用块：真实账号下，此处会展示远端文件前 ${maxBytes / 1024} KB 内容。")
         }
-    }
-
-    override suspend fun requestDeviceCode(): DeviceCode {
-        delay(120)
-        return DeviceCode("MOCK-DEVICE", "MOCK-1234", "https://openapi.baidu.com/device", null, 600, 5)
-    }
-
-    override suspend fun pollDeviceToken(deviceCode: String): PollOutcome {
-        delay(400)
-        pollCount += 1
-        return if (pollCount >= 3) PollOutcome.Success else PollOutcome.Pending
     }
 
     override suspend fun loginWithCookies(bduss: String, stoken: String?) {

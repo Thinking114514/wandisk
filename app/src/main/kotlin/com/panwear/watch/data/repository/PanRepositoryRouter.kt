@@ -3,7 +3,6 @@ package com.panwear.watch.data.repository
 import com.panwear.watch.data.local.SettingsRepository
 import com.panwear.watch.data.local.TokenStore
 import com.panwear.watch.data.model.AccountInfo
-import com.panwear.watch.data.model.DeviceCode
 import com.panwear.watch.data.model.PanItem
 import com.panwear.watch.data.model.PanPage
 import com.panwear.watch.data.model.QuotaInfo
@@ -38,8 +37,6 @@ class PanRepositoryRouter @Inject constructor(
     override suspend fun cancelShare(shareId: String) = delegate().cancelShare(shareId)
     override suspend fun resolveDownload(fsId: Long): String = delegate().resolveDownload(fsId)
     override suspend fun previewText(item: PanItem, maxBytes: Long): String = delegate().previewText(item, maxBytes)
-    override suspend fun requestDeviceCode(): DeviceCode = delegate().requestDeviceCode()
-    override suspend fun pollDeviceToken(deviceCode: String): PollOutcome = delegate().pollDeviceToken(deviceCode)
     override suspend fun loginWithCookies(bduss: String, stoken: String?) = delegate().loginWithCookies(bduss, stoken)
     override suspend fun logout() {
         delegate().logout()

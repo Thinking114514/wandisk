@@ -19,9 +19,9 @@
 | 恢复/彻底删除 | `GET https://pan.baidu.com/api/recycle/restore` / `.../recycle/delete` | `fidlist=[paths]` | `errno` |
 | 创建分享 | `GET https://pan.baidu.com/api/share/set` | `fid_list=[paths],period,pwd,schannel=4` | `errno,link,shorturl,shareid`（网页版；openapi 为 `POST /apaas/1.0/share/set`，付费接口） |
 | 取消分享 | `GET https://pan.baidu.com/api/share/cancel` | `shareid_list=[id]` | `errno` |
-| 设备码 | `GET https://openapi.baidu.com/oauth/2.0/device/code` | `response_type=device_code,client_id,scope=basic,netdisk,openapi=xpansdk` | `device_code,user_code,verification_url,qrcode_url,expires_in,interval`（官方文档） |
-| 换 token | `GET https://openapi.baidu.com/oauth/2.0/token` | `grant_type=device_token,code,client_id,client_secret` | `access_token,refresh_token,expires_in,scope`（官方文档） |
-| 刷新 token | `GET https://openapi.baidu.com/oauth/2.0/token` | `grant_type=refresh_token,refresh_token,client_id,client_secret` | 同上 |
+| ~~设备码~~（v1.5.16 移除） | `GET https://openapi.baidu.com/oauth/2.0/device/code` | — | 设备码登录已移除，仅能访问 `/apps/` 目录 |
+| ~~换 token~~（v1.5.16 移除） | `GET https://openapi.baidu.com/oauth/2.0/token` | `grant_type=device_token` | 同上 |
+| 刷新 token（兼容保留） | `GET https://openapi.baidu.com/oauth/2.0/token` | `grant_type=refresh_token,refresh_token,client_id,client_secret` | `access_token,refresh_token,expires_in,scope`（仅用于历史 OAuth 会话，主用登录为 BDUSS/STOKEN） |
 | 预上传 | `GET https://pan.baidu.com/api/precreate` | `path,size,isdir=0,block_list=[md5s],autoinit=1,rtype=3` | `errno,uploadid,return_type,block_list`（网页版） |
 | 分片上传 | `POST https://d.pcs.baidu.com/rest/2.0/pcs/superfile2` | multipart：`method=upload,type=tmpfile,path,uploadid,partseq,file` | 每片返回 md5（**TODO: verify** 域名） |
 | 上传合并 | `GET https://pan.baidu.com/api/create` | `a=commit,path,size,uploadid,block_list,isdir=0,rtype=3` | `errno` |

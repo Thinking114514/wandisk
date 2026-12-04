@@ -3,7 +3,6 @@ package com.panwear.watch.data.remote
 import com.panwear.watch.BuildConfig
 import com.panwear.watch.data.local.TokenStore
 import com.panwear.watch.data.model.AuthSession
-import com.panwear.watch.data.model.DeviceCode
 import com.panwear.watch.data.model.QuotaInfo
 import com.panwear.watch.data.model.ShareInfo
 import com.panwear.watch.data.model.VipLevel
@@ -298,48 +297,7 @@ class BaiduPanApi @Inject constructor(
         )
     }
 
-    // ---------- OAuth 设备码 ----------
-
-    suspend fun requestDeviceCode(): DeviceCode = withContext(Dispatchers.IO) {
-        if (clientId().isBlank()) {
-            throw BaiduApiException(null, null, null,
-                com.panwear.watch.data.model.ErrorAction.RETRY,
-                "未配置百度 AppKey，设备码登录不可用。请在手机端使用「粘贴 BDUSS 登录」", true)
-        }
-        val url = oauthUrl("oauth/2.0/device/code", mapOf(
-            "response_type" to "device_code", "client_id" to clientId(), "scope" to BaiduConstants.SCOPE, "openapi" to "xpansdk"))
-        val dto = getOAuthJson<DeviceCodeDto>(url)
-        if (dto.error != null) throw BaiduApiException(null, null, dto.errorDescription, com.panwear.watch.data.model.ErrorAction.RETRY, "获取设备码失败：${dto.errorDescription ?: dto.error}", true)
-        val code = dto.deviceCode ?: throw BaiduApiException(null, null, null, com.panwear.watch.data.model.ErrorAction.RETRY, "未返回设备码", true)
-        DeviceCode(
-            deviceCode = code,
-            userCode = dto.userCode.orEmpty(),
-            verificationUrl = dto.verificationUrl.orEmpty(),
-            qrCodeUrl = dto.qrCodeUrl,
-            expiresIn = dto.expiresIn,
-            interval = dto.interval,
-        )
-    }
-
-    suspend fun pollDeviceToken(code: String): OAuthTokenDto = withContext(Dispatchers.IO) {
-        val url = oauthUrl("oauth/2.0/token", mapOf(
-            "grant_type" to "device_token", "code" to code,
-            "client_id" to clientId(), "client_secret" to clientSecret(), "openapi" to "xpansdk"))
-        // OAuth 协议：等待用户授权期间（authorization_pending / slow_down），
-        // 百度会返回 HTTP 400 + JSON 错误体，这是正常流程而非失败，不能当异常抛出。
-        val req = Request.Builder().url(url).get().header("User-Agent", BaiduConstants.UA_WEB).build()
-        okHttp.newCall(req).execute().use { resp ->
-            val body = resp.body?.string().orEmpty()
-            if (resp.isSuccessful) {
-                return@withContext json.decodeFromString<OAuthTokenDto>(body)
-            }
-            // 4xx/5xx：优先尝试解析出 error 字段（authorization_pending 等），
-            // 解析不出来说明是真的异常（网络劫持、服务端故障等）。
-            runCatching { json.decodeFromString<OAuthTokenDto>(body) }.getOrElse {
-                OAuthTokenDto(error = "http_${resp.code}", errorDescription = "授权服务响应异常（HTTP ${resp.code}）")
-            }
-        }
-    }
+    // ---------- OAuth token 刷新（保留供历史 OAuth 会话兼容） ----------
 
     suspend fun refreshAccessToken(): Boolean = refreshMutex.withLock {
         val s = tokenStore.session.value as? AuthSession.OAuth ?: return false

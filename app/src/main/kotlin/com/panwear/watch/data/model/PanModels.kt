@@ -44,29 +44,6 @@ data class ShareInfo(
     val shareId: String? = null,
 )
 
-data class DeviceCode(
-    val deviceCode: String,
-    val userCode: String,
-    val verificationUrl: String,
-    val qrCodeUrl: String?,
-    val expiresIn: Int,
-    val interval: Int,
-)
-
-sealed interface DeviceAuthState {
-    data object Idle : DeviceAuthState
-    data object RequestingCode : DeviceAuthState
-    data class Waiting(val code: DeviceCode) : DeviceAuthState
-    data object Authorized : DeviceAuthState
-    data class Denied(val message: String) : DeviceAuthState
-    data class Failed(val message: String, val canRetry: Boolean = true) : DeviceAuthState
-}
-
-// 登录方式：手表独立完成，不依赖手机伴侣。
-// DEVICE_CODE —— openapi 设备码授权（在任意浏览器打开验证链接输入用户码）
-// WATCH_WEBVIEW —— 手表内置 WebView 直接登录百度账号，捕获 BDUSS/STOKEN
-enum class LoginMode { DEVICE_CODE, WATCH_WEBVIEW }
-
 sealed interface AuthSession {
     data object Anonymous : AuthSession
     data class Cookie(

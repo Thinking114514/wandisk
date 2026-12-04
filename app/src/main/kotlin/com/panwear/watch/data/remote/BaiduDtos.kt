@@ -117,15 +117,3 @@ data class OAuthTokenDto(
     val error: String? = null,
     @SerialName("error_description") val errorDescription: String? = null,
 )
-
-@Serializable
-data class DeviceCodeDto(
-    @SerialName("device_code") val deviceCode: String? = null,
-    @SerialName("user_code") val userCode: String? = null,
-    @SerialName("verification_url") val verificationUrl: String? = null,
-    @SerialName("qrcode_url") val qrCodeUrl: String? = null,
-    @SerialName("expires_in") val expiresIn: Int = 0,
-    val interval: Int = 0,
-    val error: String? = null,
-    @SerialName("error_description") val errorDescription: String? = null,
-)

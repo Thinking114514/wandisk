@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,10 +23,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.panwear.watch.data.model.AuthSession
-import com.panwear.watch.data.model.DeviceAuthState
-import com.panwear.watch.data.model.LoginMode
 import com.panwear.watch.ui.components.PanChip
-import com.panwear.watch.ui.components.SplitToggleChip
 import com.panwear.watch.ui.components.rememberRemoteInputLauncher
 import com.panwear.watch.ui.theme.Coral
 import com.panwear.watch.ui.theme.Lime
@@ -43,9 +39,9 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * 登录页：手表完全独立登录，不依赖手机伴侣 App。
- *  - 设备码模式：在任意设备浏览器打开 verification_url 输入用户码；
- *  - 手表网页登录：直接在手表 WebView 里登录百度账号（捕获 BDUSS/STOKEN）；
- *  - 兜底：手动粘贴 BDUSS。
+ *  - 主用：粘贴 BDUSS/STOKEN（可配合手机端凭证助手获取）；
+ *  - 备选：手表网页登录（依赖系统 WebView，收在二级菜单）；
+ *  - 兜底：体验模式。
  */
 @Composable
 fun LoginScreen(
@@ -54,8 +50,6 @@ fun LoginScreen(
     vm: AuthViewModel = hiltViewModel(),
 ) {
     val session by vm.session.collectAsStateWithLifecycle()
-    val settings by vm.settingsFlow.collectAsStateWithLifecycle()
-    val deviceState by vm.deviceState.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
     val pasteBduss = rememberRemoteInputLauncher("粘贴 BDUSS（建议连 STOKEN 一起）") { raw ->
         // 兼容多种粘贴内容：裸 BDUSS 值、"BDUSS=xxx;"、整段 Cookie（含 STOKEN）、
@@ -103,25 +97,14 @@ fun LoginScreen(
                         Text("登录腕盘", style = MaterialTheme.typography.titleLarge, color = Lime)
                         Text("手表独立登录，无需手机 App", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                         Spacer(Modifier.height(12.dp))
-                        SplitToggleChip(
-                            checked = settings.loginMode == LoginMode.DEVICE_CODE,
-                            onCheckedChange = { vm.setLoginMode(if (it) LoginMode.DEVICE_CODE else LoginMode.WATCH_WEBVIEW) },
-                            onLabel = "设备码", offLabel = "手表登录",
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                     }
                 }
-
-                if (settings.loginMode == LoginMode.DEVICE_CODE) {
-                    item { DeviceCodeSection(deviceState, useMock = settings.useMock, onStart = { vm.startDeviceCode() }, onReset = { vm.resetDeviceState() }) }
-                } else {
-                    item { WatchWebLoginSection(
-                        onWebLogin = { showWebLogin = true },
-                        onPaste = { pasteBduss() },
-                        onMock = { vm.setUseMock(true); onBack() },
-                        showWebLoginEntry = false,
-                    ) }
-                }
+                item { WatchWebLoginSection(
+                    onWebLogin = { showWebLogin = true },
+                    onPaste = { pasteBduss() },
+                    onMock = { vm.setUseMock(true); onBack() },
+                    showWebLoginEntry = false,
+                ) }
             }
             loginFeedback?.let { msg ->
                 item {
@@ -185,43 +168,6 @@ private fun WatchWebLoginSection(
             PanChip("以体验模式进入", selected = true, onClick = onMock, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
             PanChip("网页登录（实验性）›", onClick = onWebLogin, modifier = Modifier.fillMaxWidth())
-        }
-    }
-}
-
-@Composable
-private fun DeviceCodeSection(
-    state: DeviceAuthState,
-    useMock: Boolean,
-    onStart: () -> Unit,
-    onReset: () -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (useMock) {
-            // 体验模式下设备码是模拟的（如 MOCK1234），在百度官网输入必然报「用户码有误」。
-            Text("⚠ 当前为体验模式，下方设备码是模拟码，无法在百度官网使用。请先在「设置 → 体验模式」关闭后再获取真实设备码。", style = MaterialTheme.typography.bodySmall, color = Coral)
-            Spacer(Modifier.height(8.dp))
-        }
-        when (state) {
-            is DeviceAuthState.Idle -> {
-                Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("获取设备码") }
-            }
-            is DeviceAuthState.RequestingCode -> Text("正在获取设备码…", style = MaterialTheme.typography.bodyMedium)
-            is DeviceAuthState.Waiting -> {
-                Text("在任意浏览器打开授权页", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(state.code.verificationUrl, style = MaterialTheme.typography.bodySmall, color = Lime, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(8.dp))
-                Text("用户码", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                Text(state.code.userCode, style = MaterialTheme.typography.displaySmall, color = Lime)
-                Spacer(Modifier.height(4.dp))
-                Text("授权后自动跳转，请保持手表亮屏", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                Spacer(Modifier.height(8.dp))
-                PanChip("取消", onClick = onReset)
-            }
-            is DeviceAuthState.Authorized -> Text("授权成功 ✅", style = MaterialTheme.typography.titleMedium, color = Lime)
-            is DeviceAuthState.Denied -> { Text("授权被拒绝", style = MaterialTheme.typography.titleMedium); Text(state.message, style = MaterialTheme.typography.bodySmall, color = TextMuted); Spacer(Modifier.height(8.dp)); Button(onClick = onReset) { Text("重试") } }
-            is DeviceAuthState.Failed -> { Text("授权失败", style = MaterialTheme.typography.titleMedium); Text(state.message, style = MaterialTheme.typography.bodySmall, color = TextMuted); Spacer(Modifier.height(8.dp)); Button(onClick = onReset) { Text("重试") } }
         }
     }
 }

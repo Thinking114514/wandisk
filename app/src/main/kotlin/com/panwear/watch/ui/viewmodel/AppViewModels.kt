@@ -6,13 +6,9 @@ import com.panwear.watch.data.local.SettingsRepository
 import com.panwear.watch.data.local.TokenStore
 import com.panwear.watch.data.model.AccountInfo
 import com.panwear.watch.data.model.AuthSession
-import com.panwear.watch.data.model.DeviceAuthState
-import com.panwear.watch.data.model.DeviceCode
-import com.panwear.watch.data.model.LoginMode
 import com.panwear.watch.data.model.QuotaInfo
 import com.panwear.watch.data.model.UiError
 import com.panwear.watch.data.repository.PanRepository
-import com.panwear.watch.data.repository.PollOutcome
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -43,46 +39,12 @@ class AuthViewModel @Inject constructor(
     val disclaimerAccepted: StateFlow<Boolean?> = settings.settings
         .map { it.disclaimerAccepted as Boolean? }
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
-    private val _deviceState = MutableStateFlow<DeviceAuthState>(DeviceAuthState.Idle)
-    val deviceState: StateFlow<DeviceAuthState> = _deviceState.asStateFlow()
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages = _messages.asSharedFlow()
-
-    fun setLoginMode(mode: LoginMode) = viewModelScope.launch { settings.setLoginMode(mode) }
 
     fun acceptDisclaimer() = viewModelScope.launch { settings.setDisclaimerAccepted() }
 
     fun setUseMock(value: Boolean) = viewModelScope.launch { settings.setUseMock(value) }
-
-    fun startDeviceCode() = viewModelScope.launch {
-        _deviceState.value = DeviceAuthState.RequestingCode
-        runCatching {
-            val code = repository.requestDeviceCode()
-            _deviceState.value = DeviceAuthState.Waiting(code)
-            pollLoop(code)
-        }.onFailure {
-            _deviceState.value = DeviceAuthState.Failed(it.message ?: "获取设备码失败")
-        }
-    }
-
-    private suspend fun pollLoop(code: DeviceCode) {
-        val interval = (code.interval.coerceAtLeast(5) * 1000L)
-        val deadline = System.currentTimeMillis() + code.expiresIn * 1000L
-        while (System.currentTimeMillis() < deadline) {
-            delay(interval)
-            when (val outcome = repository.pollDeviceToken(code.deviceCode)) {
-                is PollOutcome.Pending -> Unit
-                is PollOutcome.Success -> {
-                    _deviceState.value = DeviceAuthState.Authorized
-                    _messages.emit("设备码授权成功")
-                    return
-                }
-                is PollOutcome.Denied -> { _deviceState.value = DeviceAuthState.Denied(outcome.message); return }
-                is PollOutcome.Failed -> { _deviceState.value = DeviceAuthState.Failed(outcome.message); return }
-            }
-        }
-        _deviceState.value = DeviceAuthState.Failed("设备码已过期，请重新获取")
-    }
 
     fun loginWithCookies(bduss: String, stoken: String?) = viewModelScope.launch {
         runCatching { repository.loginWithCookies(bduss, stoken) }
@@ -96,10 +58,7 @@ class AuthViewModel @Inject constructor(
 
     fun logout() = viewModelScope.launch {
         repository.logout()
-        _deviceState.value = DeviceAuthState.Idle
     }
-
-    fun resetDeviceState() { _deviceState.value = DeviceAuthState.Idle }
 }
 
 data class HomeUiState(
@@ -194,7 +153,6 @@ class SearchViewModel @Inject constructor(
 
 data class SettingsUiState(
     val useMock: Boolean = true,
-    val loginMode: LoginMode = LoginMode.DEVICE_CODE,
     val concurrency: Int = 2,
     val chunkSizeMb: Int = 4,
     val isLoggedIn: Boolean = false,
@@ -212,14 +170,13 @@ class SettingsViewModel @Inject constructor(
         tokenStore.session,
     ) { s, session ->
         SettingsUiState(
-            useMock = s.useMock, loginMode = s.loginMode, concurrency = s.concurrency,
+            useMock = s.useMock, concurrency = s.concurrency,
             chunkSizeMb = s.chunkSizeMb, isLoggedIn = session !is AuthSession.Anonymous,
             accentColor = s.accentColor,
         )
     }.stateIn(viewModelScope, SharingStarted.Lazily, SettingsUiState())
 
     fun setUseMock(v: Boolean) = viewModelScope.launch { settings.setUseMock(v) }
-    fun setLoginMode(m: LoginMode) = viewModelScope.launch { settings.setLoginMode(m) }
     fun setConcurrency(v: Int) = viewModelScope.launch { settings.setConcurrency(v) }
     fun setChunkSizeMb(v: Int) = viewModelScope.launch { settings.setChunkSizeMb(v) }
     fun setAccentColor(v: String) = viewModelScope.launch { settings.setAccentColor(v) }
