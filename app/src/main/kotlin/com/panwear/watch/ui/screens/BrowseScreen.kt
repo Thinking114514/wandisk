@@ -38,6 +38,7 @@ import com.panwear.watch.ui.components.PanChip
 import com.panwear.watch.ui.components.PanListItem
 import com.panwear.watch.ui.components.PositionIndicator
 import com.panwear.watch.ui.components.rememberRemoteInputLauncher
+import com.panwear.watch.ui.theme.Coral
 import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.BrowseViewModel
@@ -129,6 +130,17 @@ fun BrowseScreen(
             } else if (state.items.isEmpty()) {
                 item { com.panwear.watch.ui.components.EmptyState("此目录为空") }
             } else {
+                // 网络失败回退缓存时，明确告知用户这是过期缓存，而非实时文件列表。
+                if (state.error != null) {
+                    item {
+                        Text(
+                            "网络异常，以下为缓存内容（可能过期）",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Coral,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        )
+                    }
+                }
                 // key 用 fsId：滑动/翻页时只重组变化的行，避免整页无效重组（列表卡顿主因之一）。
                 items(state.items.size, key = { state.items[it].fsId }) { i ->
                     val it = state.items[i]

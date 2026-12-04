@@ -77,10 +77,10 @@ class BrowseViewModel @Inject constructor(
                 cacheIndex(cur.path, merged)
             }
             .onFailure {
-                // 先读 Room 缓存索引兜底。
+                // 先读 Room 缓存索引兜底；保留 error 标记，UI 会标注"以下为缓存内容"。
                 val cached = fileIndexDao.list(cur.path).map { it.toItem() }
                 _state.value = if (cached.isEmpty()) _state.value.copy(isLoading = false, error = BaiduErrorMapper.toUi(it))
-                else _state.value.copy(items = cached, isLoading = false, hasMore = false)
+                else _state.value.copy(items = cached, isLoading = false, hasMore = false, error = BaiduErrorMapper.toUi(it))
             }
     }
 

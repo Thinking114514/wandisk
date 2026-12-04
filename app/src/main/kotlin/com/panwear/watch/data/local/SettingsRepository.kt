@@ -36,6 +36,7 @@ data class PanSettings(
 @Singleton
 class SettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val fileIndexDao: FileIndexDao,
 ) {
     private object Keys {
         val useMock = booleanPreferencesKey("use_mock")
@@ -71,7 +72,12 @@ class SettingsRepository @Inject constructor(
         )
     }
 
-    suspend fun setUseMock(value: Boolean) = context.settingsDataStore.edit { it[Keys.useMock] = value }
+    suspend fun setUseMock(value: Boolean) {
+        context.settingsDataStore.edit { it[Keys.useMock] = value }
+        // 切换数据源（体验模式 ↔ 真实网盘）时清空浏览缓存索引，
+        // 避免真实模式下网络抖动回退缓存时，展示出体验模式遗留的演示文件。
+        fileIndexDao.clearAll()
+    }
     suspend fun setLoginMode(mode: LoginMode) = context.settingsDataStore.edit { it[Keys.loginMode] = mode.name }
     suspend fun setConcurrency(value: Int) = context.settingsDataStore.edit { it[Keys.concurrency] = value.coerceIn(1, 2) }
     suspend fun setChunkSizeMb(value: Int) = context.settingsDataStore.edit { it[Keys.chunkSizeMb] = value.coerceIn(1, 16) }
