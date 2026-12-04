@@ -61,6 +61,8 @@ fun SettingsScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     var showLog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var logText by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("点击上方按钮加载日志") }
+    // WebView 环境自检结果（供侧载 WebView Provider 试验后判定是否生效）
+    var webViewProbe by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     androidx.compose.runtime.LaunchedEffect(showLog) {
         if (showLog) {
             logText = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -140,9 +142,15 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.5.13（手表独立版）", style = MaterialTheme.typography.titleMedium)
+                    Text("腕盘 v1.5.15（精简版）", style = MaterialTheme.typography.titleMedium)
                     Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
+                    PanChip("WebView 环境自检", onClick = { webViewProbe = probeWebView(context) }, modifier = Modifier.fillMaxWidth())
+                    webViewProbe?.let {
+                        Spacer(Modifier.height(6.dp))
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = Lime, modifier = Modifier.fillMaxWidth())
+                    }
+                    Spacer(Modifier.height(6.dp))
                     PanChip(if (showLog) "收起登录日志" else "查看登录日志", onClick = { showLog = !showLog }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
                     PanChip("分享完整日志", onClick = { shareFullLog(context) }, modifier = Modifier.fillMaxWidth())
@@ -186,6 +194,47 @@ fun EdgeBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /** 参考样式统一配色：浅紫蓝底 + 深藏青文字。 */
+
+/**
+ * WebView 环境自检：供「侧载 WebView Provider」试验后判定是否生效。
+ * 只读探测，不加载网页：
+ *  1) 当前生效的 WebView 实现（getCurrentWebViewPackage）；
+ *  2) 已安装的候选 provider 包（供核对包名是否与固件白名单匹配）；
+ *  3) 真正 new 一个 WebView 看是否抛 UnsupportedOperationException。
+ */
+private fun probeWebView(context: android.content.Context): String {
+    val sb = StringBuilder()
+    val current = runCatching { android.webkit.WebView.getCurrentWebViewPackage() }.getOrNull()
+    sb.appendLine("当前 WebView 实现：${current?.packageName ?: "null（系统未提供）"}")
+    sb.appendLine("版本：${current?.versionName ?: "-"}")
+    val pm = context.packageManager
+    val candidates = listOf(
+        "com.android.webview", "com.google.android.webview",
+        "com.google.android.trichromelibrary", "com.android.chrome",
+        "com.sec.android.app.sbrowser", "com.huawei.webview",
+    )
+    val installed = candidates.filter { pkg ->
+        runCatching { pm.getPackageInfo(pkg, 0); true }.getOrDefault(false)
+    }
+    sb.appendLine("已安装候选包：${if (installed.isEmpty()) "无" else installed.joinToString(", ")}")
+    // 关键判定：能否真正实例化 WebView（Wear OS 上通常抛 UnsupportedOperationException）
+    val canCreate = runCatching {
+        android.webkit.WebView(context).also { it.destroy() }
+        true
+    }.getOrElse { e ->
+        sb.appendLine("实例化异常：${e.javaClass.simpleName}: ${e.message}")
+        false
+    }
+    sb.appendLine("new WebView()：${if (canCreate) "成功 ✓ 网页登录可用" else "失败 ✗ 固件不支持 WebView"}")
+    val result = sb.toString().trimEnd()
+    // 同时写进 weblogin_log.txt，方便诊断日志导出时回看
+    runCatching {
+        java.io.File(context.filesDir, "weblogin_log.txt").appendText(
+            "[WebView自检] " + result.replace("\n", " | ") + "\n"
+        )
+    }
+    return result
+}
 
 /** 拼装完整诊断日志：版本/机型信息 + weblogin_log.txt 全文 + crash.txt 全文（各设上限）。 */
 private fun buildFullLog(context: android.content.Context): String {

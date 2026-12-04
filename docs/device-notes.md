@@ -14,9 +14,19 @@
   APK 从 81MB 回到 **3.9MB**。`WatchWebLoginActivity` 只依赖系统 WebView；
   固件缺失组件时页面直接引导「粘贴 BDUSS / STOKEN」。
 - 「外部浏览器抓 Cookie」不可行：Cookie 沙箱隔离 + BDUSS HttpOnly，第三方 App 无 API。
-- 恢复网页登录的唯一路径：给手表**侧载官方 WebView Provider APK**（com.google.android.webview
-  等，需与固件 config_webview_packages 匹配、Trichrome 结构需成套安装、必须 32 位变体）。
-  成功后本 App 无需改代码即可用（WebView 优先逻辑保留）。
+- 恢复网页登录的唯一路径：给手表**侧载官方 WebView Provider APK**（需与固件
+  `config_webview_packages.xml` 白名单包名一致、可能要求系统签名、必须 arm32 变体）。
+- **2026-12-05 补充（可行性调研）**：Wear OS 官方不支持 WebView（`getCurrentWebViewPackage()`
+  在 Wear OS 恒返回 null，framework 可能整个裁掉 webkit API）；XDA 上 Galaxy Watch 用户实测侧载
+  `com.google.android.webview` 后「浏览器能用，但其他应用 `new WebView()` 仍失败」，其 dump 的白名单
+  包名是 `com.android.webview`（AOSP）——上次失败可能是包名不匹配。**成功率不高，真机自检才能定论。**
+  - 试验用单文件 standalone WebView（自带内核、免 Trichrome 三件套）：
+    `https://github.com/JonaNorman/WebViewPackage` → android tag（包名 `com.android.webview`）/
+    google tag，选 `..._min26_arm32.apk`，约 86MB。
+  - 判定方式：v1.5.15 设置 → 关于 → **WebView 环境自检**（`probeWebView()`，探测当前实现 +
+    已装候选包 + 能否 `new WebView()`）。装 APK 前后各测一次即可定论。
+  - 完整步骤见 `/workspace/产物/WebView侧载试验指南.md`。
+  - 沙箱网络到 GitHub/ghproxy 仅 ~20KB/s，86MB 未代下，由用户本地下载。
 - 主力登录方式定为「粘贴 BDUSS + STOKEN」，配套手机端「腕盘 · 登录助手」（phone 模块，
   手机 WebView 登录 → 抓 BDUSS/STOKEN → 复制完整 Cookie，1.4MB，无 GMS 依赖）。
 
