@@ -23,14 +23,9 @@ android {
         applicationId = "com.panwear.watch"
         minSdk = 30
         targetSdk = 35
-        versionCode = 41
-        versionName = "1.5.9"
+        versionCode = 42
+        versionName = "1.5.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // GeckoView 原生库按 ABI 打包，仅保留 arm64（SM-L3150 为 arm64 设备，
-        // 全 ABI 会使 APK 膨胀到数百 MB）
-        ndk {
-            abiFilters += "arm64-v8a"
-        }
         buildConfigField("String", "BAIDU_CLIENT_ID", "\"" + prop("baidu.client.id") + "\"")
         buildConfigField("String", "BAIDU_CLIENT_SECRET", "\"" + prop("baidu.client.secret") + "\"")
     }
@@ -46,6 +41,19 @@ android {
         }
     }
 
+    // 按 ABI 拆分：GeckoView 原生库巨大（全 ABI 打包 APK 会几百 MB）。
+    // 手表固件 ABI 不统一：有的声明 arm64-v8a，有的只声明 armeabi-v7a；
+    // 打包错 ABI 会直接报「应用与您的手机不兼容」。两个包体积都在可传输范围。
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            // 同时产出通用包（两种 ABI 都在一个 APK 里）：用户不用猜手表是哪一种，
+            // 装一个即可，覆盖安装也不会有 ABI 不匹配问题。
+            isUniversalApk = true
+        }
+    }
     buildFeatures {
         compose = true
         buildConfig = true
