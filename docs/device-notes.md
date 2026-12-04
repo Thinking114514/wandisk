@@ -1,0 +1,37 @@
+# 真机环境备忘（SM-L3150）
+
+> 用户主力测试机：三星 Galaxy Watch7 44mm LTE（SM-L3150，Exynos W1000，Android 16 / API 36，Wear OS）。
+> 以下是真机实测得出的硬性结论，后续构建与发版**务必遵守**。
+
+## ABI（2026-12-04 实测确认）
+
+- **手表固件实际使用 32 位 `armeabi-v7a` 用户空间**——用户确认 `腕盘-watch-standalone-v1.5.10-armv7.apk`（versionCode 42）安装成功。
+- 只含 `arm64-v8a` 的 APK 会在安装时报「应用未安装：应用与您的手机不兼容」（v1.5.9 的教训，即 `INSTALL_FAILED_NO_MATCHING_ABIS`）。
+- 因此：
+  - **分发默认用 `armeabi-v7a` 包**（或含两种 ABI 的通用包）；
+  - `splits.abi` 配置保留在 `app/build.gradle.kts`，产物命名规则：
+    - `腕盘-watch-standalone-vX.Y.Z-armv7.apk`（首选）
+    - `腕盘-watch-standalone-vX.Y.Z-arm64.apk`（备用）
+    - `腕盘-watch-standalone-vX.Y.Z.apk`（universal 通用包，289MB，仅在用户不在意体积时用）
+
+## WebView（固件缺失）
+
+- 该固件**不内置 Android System WebView**，任何 `new WebView()` 都抛 `UnsupportedOperationException`。
+- 网页登录靠 v1.5.9 引入的 **GeckoView 140 ESR**（`org.mozilla.geckoview:geckoview:140.0.20250707120347`）：
+  - 双引擎策略：先试系统 WebView，失败自动降级 GeckoView（见 `WatchWebLoginActivity.startGecko()`）；
+  - HttpOnly 的 BDUSS 由内置 WebExtension（`assets/mozilla_extensions/panwear-login/`，cookies 权限）
+    经 `browser.runtime` 消息通道回传捕获；
+  - GeckoView AAR 285MB（全 ABI），armv7 原生库约 121MB；`.so` 以压缩方式打包
+    （`jniLibs.useLegacyPackaging = true`）。
+
+## 传输与安装
+
+- 手表端文件卡片查看/下载器对大文件会一次性申请 128MB 缓冲，83MB 的 APK 会触发
+  `Failed to allocate a 134217744 byte allocation`——用户自行处理传输（不受此限制）。
+- 首选安装方式：armv7 分包直接在手表端 Package Installer 安装。
+
+## 其他真机行为记录
+
+- `api/membership/user` 在网页 Cookie 通道恒 404（仅 OAuth 通道存在），account 信息已做降级。
+- 网页通道 `api/list` 曾报 `errno=-6`：粘贴登录**必须带 STOKEN**（仅 BDUSS 会被列表接口拒绝）。
+- WorkManager 的 `setMaxSchedulerLimit` 不得低于 20（低于会崩溃，已移除该配置）。
