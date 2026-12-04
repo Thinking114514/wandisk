@@ -41,6 +41,11 @@
             android:exported="false"
             android:theme="@style/Theme.PanWear" />
 
+        <!-- GeckoView 原生崩溃上报：崩溃时由 Gecko 拉起，写入 weblogin_log.txt -->
+        <service
+            android:name=".ui.login.GeckoCrashService"
+            android:exported="false" />
+
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

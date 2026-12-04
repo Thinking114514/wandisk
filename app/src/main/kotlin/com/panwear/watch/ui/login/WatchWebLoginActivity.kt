@@ -30,6 +30,7 @@ import java.util.Locale
 import javax.inject.Inject
 import org.json.JSONObject
 import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoPreferenceController
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
@@ -74,6 +75,18 @@ class WatchWebLoginActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         log("onCreate savedInstanceState=${savedInstanceState != null}")
+
+        // 检测上次是否非正常退出： Gecko 启动时写运行标记，只有页面完整加载
+        // 完成才清除。若本次 onCreate 发现标记还在，说明上次进程在加载中途被杀。
+        runCatching {
+            val flag = File(filesDir, "gecko_running.flag")
+            if (flag.exists()) {
+                val startedAt = flag.readText().trim()
+                val elapsed = System.currentTimeMillis() - startedAt.toLongOrNull().let { it ?: System.currentTimeMillis() }
+                log("检测到上次 Gecko 非正常退出：启动后 ${elapsed}ms 进程终止（未走到 onPageStop 成功）")
+                flag.delete()
+            }
+        }
 
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         progressBar = ProgressBar(this).apply { visibility = ViewGroup.GONE }
@@ -195,20 +208,84 @@ class WatchWebLoginActivity : ComponentActivity() {
 
     // ─────────────────────────── GeckoView 兜底引擎 ───────────────────────────
 
+    /**
+     * 在 GeckoRuntime 创建前注入省内存 pref。32 位进程地址空间有限，
+     * WebGL / WebRender / JIT / 大缓存会占用大量内存，逐一关掉。
+     * 每个 pref 独立 try-catch：某个 pref 名在 140 ESR 不存在也不影响其余。
+     */
+    private fun applyLowMemoryPrefs() {
+        val boolPrefs = arrayOf(
+            "webgl.disabled" to true,
+            "webgl.force-enabled" to false,
+            "gfx.webrender.all" to false,
+            "gfx.webrender.enabled" to false,
+            "gfx.canvas.azure.accelerated" to false,
+            "javascript.options.ion" to false,       // 关闭 Ion JIT
+            "javascript.options.baselinejit" to false,
+            "javascript.options.wasm" to false,
+            "browser.sessionstore.enabled" to false,
+            "browser.sessionstore.resume_from_crash" to false,
+            "dom.webnotifications.enabled" to false,
+            "network.http.http2.enabled" to false,
+        )
+        val intPrefs = arrayOf(
+            "dom.ipc.processCount" to 1,             // 只留一个内容进程
+            "dom.ipc.processCount.web" to 1,
+            "image.mem.max_decoded_image_kb" to 16384, // 限制解码图片缓存 16MB
+            "browser.cache.memory.capacity" to 16384,
+            "network.http.max-connections" to 6,
+            "media.autoplay.default" to 5,           // 5 = 阻止所有自动播放
+        )
+        // setGeckoPref 返回 GeckoResult，此处 fire-and-forget（异步生效），
+        // 不用 runBlocking 等待——Gecko 线程未就绪时阻塞等待有死锁风险。
+        boolPrefs.forEach { (k, v) ->
+            runCatching {
+                GeckoPreferenceController.setGeckoPref(k, v, GeckoPreferenceController.PREF_BRANCH_DEFAULT)
+            }.onFailure { log("pref $k 设置失败: ${it.message}") }
+        }
+        intPrefs.forEach { (k, v) ->
+            runCatching {
+                GeckoPreferenceController.setGeckoPref(k, v, GeckoPreferenceController.PREF_BRANCH_DEFAULT)
+            }.onFailure { log("pref $k 设置失败: ${it.message}") }
+        }
+        log("省内存 pref 已注入: ${boolPrefs.size + intPrefs.size} 项")
+    }
+
     private fun startGecko() {
         web?.apply { runCatching { destroy() } }
         web = null
         statusView.text = "正在启动内置浏览器引擎（Gecko）…\n首次启动需要数秒。"
+        // 进程被系统杀（LMK）或 native SIGSEGV 时，Java 的 UncaughtExceptionHandler
+        // 抓不到。写「运行标记」：只有走到 onPageStop 成功才会清除；下次 onCreate
+        // 若发现标记还在，说明上次是非正常退出，日志里直接标注。
+        File(filesDir, "gecko_running.flag").writeText("${System.currentTimeMillis()}")
+        log("运行标记已写入（等待 onPageStop 清除）")
+
+        // 在 Runtime 创建【之前】注入省内存 pref——创建后再改部分 pref 不生效。
+        // 32 位手表地址空间紧张，WebGL/WebRender/JIT/大缓存是内存大户，全部关掉。
+        applyLowMemoryPrefs()
+
         val runtime = try {
-            // 手表只有 2GB 内存且固件跑 32 位进程，Gecko 默认配置会同时拉起
-            // Fission 内容进程 + 扩展进程，加载 libxul 时直接 OOM 被杀。
-            // 这里用精简配置：关 Fission、关扩展独立进程、限制进程数。
             val geckoSettings = org.mozilla.geckoview.GeckoRuntimeSettings.Builder()
-                .fissionEnabled(false)
-                .extensionsProcessEnabled(false)
+                .fissionEnabled(false)              // 关多进程站点隔离
+                .extensionsProcessEnabled(false)    // 扩展回主进程，不单独 fork
                 .javaScriptEnabled(true)
+                .webFontsEnabled(false)             // 不下载网页字体（省内存+流量）
+                .webManifest(false)
+                .loginAutofillEnabled(false)
+                .translationsOfferPopup(false)
+                .globalPrivacyControlEnabled(false)
+                .inputAutoZoomEnabled(false)
+                .forceUserScalableEnabled(false)
+                .disableShip(false)
+                .aboutConfigEnabled(false)
+                .consoleOutput(false)
+                .debugLogging(false)
+                .glMsaaLevel(0)                     // 关多重采样
+                .lowMemoryDetection(false)          // 低内存时不主动回收，避免连锁崩溃
+                .crashHandler(GeckoCrashService::class.java) // native 崩溃 -> 写日志
                 .build()
-            // 进程内单例：已创建过则取现有实例，否则用上面的精简配置创建。
+            // 进程内单例：已创建过则取现有实例，否则用精简配置创建。
             geckoRuntime ?: GeckoRuntime.create(applicationContext, geckoSettings).also {
                 geckoRuntime = it
             }
@@ -217,7 +294,7 @@ class WatchWebLoginActivity : ComponentActivity() {
             showFatal("内置浏览器引擎启动失败", e)
             return
         }
-        log("GeckoRuntime 就绪（精简配置：fission=off, extProcess=off）")
+        log("GeckoRuntime 就绪（精简配置+省内存 pref+崩溃上报）")
 
         val settings = GeckoSessionSettings.Builder()
             .useTrackingProtection(false)
@@ -235,6 +312,10 @@ class WatchWebLoginActivity : ComponentActivity() {
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 log("gecko onPageStop success=$success")
+                if (success) {
+                    // 页面完整加载完成 → 说明引擎扛住了最重的一步，清除运行标记。
+                    runCatching { File(filesDir, "gecko_running.flag").delete() }
+                }
                 progressBar.visibility = ViewGroup.GONE
                 if (success) {
                     // 凭证主要由扩展的轮询/事件上报，这里只是记录状态。
@@ -248,6 +329,23 @@ class WatchWebLoginActivity : ComponentActivity() {
 
             override fun onProgressChange(session: GeckoSession, progress: Int) {
                 progressBar.visibility = if (progress in 1..99) ViewGroup.VISIBLE else ViewGroup.GONE
+            }
+        }
+
+        // 内容进程崩溃/被杀回调：这是定位 native 崩溃最直接的证据。
+        session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onFirstContentfulPaint(session: GeckoSession) {
+                log("gecko onFirstContentfulPaint 首屏已绘制（引擎工作正常）")
+            }
+
+            override fun onCrash(session: GeckoSession) {
+                log("gecko [onCrash] 内容进程崩溃（native）")
+                showFatal("内置浏览器内容进程崩溃", RuntimeException("content process crash"))
+            }
+
+            override fun onKill(session: GeckoSession) {
+                log("gecko [onKill] 内容进程被系统杀死（大概率内存不足）")
+                showFatal("系统内存不足，浏览器进程被终止", RuntimeException("content process killed by system"))
             }
         }
 
