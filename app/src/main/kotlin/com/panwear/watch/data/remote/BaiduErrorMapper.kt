@@ -20,7 +20,7 @@ class BaiduApiException(
 object BaiduErrorMapper {
     fun fromErrno(errno: Int, raw: String? = null, httpStatus: Int? = 200): BaiduApiException = when (errno) {
         0 -> error("errno=0 不是错误")
-        -6 -> BaiduApiException(-6, httpStatus, raw, ErrorAction.LOGIN, "登录已失效，请重新登录百度账号", false)
+        -6 -> BaiduApiException(-6, httpStatus, raw, ErrorAction.LOGIN, "登录凭证被拒（-6）：请重新粘贴 BDUSS，并建议同时带上 STOKEN", false)
         -9 -> BaiduApiException(-9, httpStatus, raw, ErrorAction.NONE, "文件或目录不存在，可能已被删除或移动", false)
         2 -> BaiduApiException(2, httpStatus, raw, ErrorAction.RETRY, "请求参数错误，请刷新后重试", false)
         -62 -> BaiduApiException(-62, httpStatus, raw, ErrorAction.VERIFY, "触发验证码校验，请到手机百度网盘完成验证后再试", false)

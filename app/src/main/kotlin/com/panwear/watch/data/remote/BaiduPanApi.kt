@@ -74,7 +74,8 @@ class BaiduPanApi @Inject constructor(
                         val obj = json.parseToJsonElement(body).jsonObject
                         val errno = obj["errno"]?.jsonPrimitive?.int ?: 0
                         if (errno == 0) return@withContext obj
-                        apiLog.append(path, "HTTP 200 errno=$errno body=${body.take(200)}")
+                        val hasStoken = (tokenStore.session.value as? AuthSession.Cookie)?.stoken?.isNotBlank() == true
+                        apiLog.append(path, "HTTP 200 errno=$errno stoken=$hasStoken body=${body.take(200)}")
                         throw BaiduErrorMapper.fromErrno(errno, body, resp.code())
                     } else {
                         val obj = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()

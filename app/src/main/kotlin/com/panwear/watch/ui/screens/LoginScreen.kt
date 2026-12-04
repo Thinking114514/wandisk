@@ -57,7 +57,7 @@ fun LoginScreen(
     val settings by vm.settingsFlow.collectAsStateWithLifecycle()
     val deviceState by vm.deviceState.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
-    val pasteBduss = rememberRemoteInputLauncher("粘贴 BDUSS 或完整 Cookie") { raw ->
+    val pasteBduss = rememberRemoteInputLauncher("粘贴 BDUSS（建议连 STOKEN 一起）") { raw ->
         // 兼容多种粘贴内容：裸 BDUSS 值、"BDUSS=xxx;"、整段 Cookie（含 STOKEN）、
         // Cookie-Editor 的 JSON 导出格式，甚至整条 URL。
         val bduss = raw.parseCookieKey("BDUSS") ?: raw.parseJsonCookie("BDUSS") ?: raw.trim()
@@ -142,6 +142,8 @@ private fun WatchWebLoginSection(onWebLogin: () -> Unit, onPaste: () -> Unit, on
         Button(onClick = onWebLogin, modifier = Modifier.fillMaxWidth()) { Text("手机号登录（短信验证码）") }
         Spacer(Modifier.height(8.dp))
         PanChip("粘贴 BDUSS", onClick = onPaste, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(4.dp))
+        Text("建议同时带上 STOKEN：格式 BDUSS=值; STOKEN=值（缺失时部分接口会被拒绝）", style = MaterialTheme.typography.labelSmall, color = TextMuted)
         Spacer(Modifier.height(8.dp))
         PanChip("以体验模式进入", selected = true, onClick = onMock, modifier = Modifier.fillMaxWidth())
     }
