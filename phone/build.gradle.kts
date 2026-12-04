@@ -22,6 +22,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // 自用分发：用 debug 签名，构建出的 APK 可直接安装（与手表端一致）。
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -37,9 +39,10 @@ android {
 }
 
 dependencies {
-    // 把手表 APK 嵌入手机 APK（res/raw），安装手机 App 时可同步安装到手表。
-    // wearApp 在 AGP 8.x 已弃用、AGP 9.0 移除；届时手表改为独立发布。
-    wearApp(project(":app"))
+    // 手机端为独立「凭证助手」：不内嵌手表 APK（手表 81MB，独立分发），
+    // 也不依赖 Google Play 服务——国行三星手表无 GMS，DataLayer 通道不通。
+    // 职责：手机系统 WebView 登录百度 → 抓取 BDUSS/STOKEN → 显示 + 一键复制，
+    // 用户再用手表端 RemoteInput 粘贴到腕盘。
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
@@ -48,7 +51,5 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.security.crypto)
-    implementation(libs.play.services.wearable)
-    implementation(libs.kotlinx.coroutines.play.services)
     debugImplementation(libs.compose.ui.tooling)
 }

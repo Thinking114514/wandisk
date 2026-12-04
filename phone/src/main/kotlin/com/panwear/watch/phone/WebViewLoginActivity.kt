@@ -28,11 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
 /**
- * 应用内 WebView 登录 pan.baidu.com，登录成功后从 CookieManager 捕获
+ * 应用内 WebView 打开百度手机版登录页，登录成功后从 CookieManager 捕获
  * BDUSS / STOKEN（.baidu.com 域 cookie），通过 setResult 返回给主界面。
- *
- * TODO: verify —— STOKEN 是否随网页登录下发以抓包为准（F12 → Application → Cookies）：
- * 网页登录通常只写 BDUSS；STOKEN 缺失时手表端以纯 BDUSS cookie 访问网页接口。
+ * 用 wappass 登录页 + 手机 UA，尽量拿到 STOKEN；网页登录若只下发 BDUSS，
+ * 主界面会提示用户手动补 STOKEN。
  */
 class WebViewLoginActivity : ComponentActivity() {
 
@@ -60,6 +59,8 @@ class WebViewLoginActivity : ComponentActivity() {
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
                                     settings.userAgentString = PhoneProtocol.UA_PHONE
+                                    CookieManager.getInstance().setAcceptCookie(true)
+                                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                                     webViewClient = object : WebViewClient() {
                                         override fun onPageFinished(view: WebView?, url: String?) {
                                             if (!captured) checkCookies()

@@ -24,6 +24,22 @@
   - GeckoView AAR 285MB（全 ABI），armv7 原生库约 121MB；`.so` 以压缩方式打包
     （`jniLibs.useLegacyPackaging = true`）。
 
+## GeckoView 结论（2026-12-04 v1.5.13 日志坐实：不可行）
+
+- v1.5.10~v1.5.13 连续 4 版省内存优化（关 Fission、关扩展进程、18 项 pref、largeHeap、
+  crashHandler 独立进程）后，真机日志仍是**启动后 ~16.2s（16154/16233ms）进程终止**。
+- 关键判定证据：崩溃前后**没有任何** `onFirstContentfulPaint` / `onCrash` / `onKill` /
+  `[GECKO-CRASH]` 回调，`crash.txt` / `api_log.txt` 为空 → 不是 native SIGSEGV，是
+  **整个进程被系统 LMK（低内存杀手）SIGKILL**（LMK 不给 Java 层任何回调）。
+- 结论：32 位小内存手表加载百度 wappass 登录页必然触发 OOM，GeckoView 在此机**无法根治**，
+  代码层已到极限。后续勿再重复调 pref 死磕。
+- `Only one GeckoRuntime instance is allowed` 是次生现象：进程被杀后立刻重启，native 单例
+  槽位未释放，create() 撞车；已在 v1.5.14 用 getDefault 重试缓解。
+- v1.5.14 措施：① 连续 2 次非正常退出触发**熔断**，不再自动重启，引导改用「粘贴 BDUSS /
+  STOKEN」登录（已验证可用），打破崩溃死循环；② 启动时写**内存快照**日志坐实 OOM。
+- **主力登录方式定为「粘贴 BDUSS + STOKEN」**（轻量、秒开、稳定）；Gecko 网页登录仅保留为
+  可选尝试，默认熔断。
+
 ## 传输与安装
 
 - 手表端文件卡片查看/下载器对大文件会一次性申请 128MB 缓冲，83MB 的 APK 会触发

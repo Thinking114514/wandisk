@@ -3,7 +3,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- 手机侧声明：可搭配手表，但不强制（手表也可独立安装）。 -->
+    <!-- 手机端「凭证助手」：普通手机 App，非手表。 -->
     <uses-feature android:name="android.hardware.type.watch" android:required="false" />
 
     <application
@@ -22,22 +22,10 @@
             </intent-filter>
         </activity>
 
-        <!-- 应用内 WebView 登录，捕获 BDUSS 后返回。 -->
+        <!-- 应用内 WebView 登录，捕获 BDUSS/STOKEN 后返回。 -->
         <activity
             android:name=".WebViewLoginActivity"
             android:exported="false"
             android:theme="@style/Theme.PhonePan" />
-
-        <!-- 手机侧数据层监听：远程输入请求、发送到手机查看。 -->
-        <service
-            android:name=".CompanionListenerService"
-            android:exported="true"
-            android:permission="com.google.android.wearable.BIND_LISTENER">
-            <intent-filter>
-                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
-                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
-                <data android:scheme="wear" android:host="*" android:pathPrefix="/baidu" />
-            </intent-filter>
-        </service>
     </application>
 </manifest>

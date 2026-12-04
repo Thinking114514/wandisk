@@ -25,6 +25,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "BaiduPanWear"
 include(":app")
-// 手机伴侣模块已下线：手表改为完全独立登录（手表内 WebView / 设备码），不再依赖手机 App。
-// 历史代码保留在 phone/ 目录供参考，不参与构建。
-// include(":phone")
+// 手机端「凭证助手」：手机系统 WebView 登录百度抓 BDUSS/STOKEN，供手表粘贴。
+// 与手表端完全解耦（无 GMS / 无 DataLayer），仅作为可选辅助工具独立分发。
+include(":phone")

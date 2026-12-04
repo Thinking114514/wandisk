@@ -66,6 +66,9 @@ fun LoginScreen(
     // 登录反馈：粘贴登录失败时此前完全静默，用户只能回主页看到报错，这里就地显示原因。
     var loginFeedback by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { vm.messages.collect { loginFeedback = it } }
+    // Gecko 网页登录在部分低内存手表（如 SM-L3150）上会 OOM 闪退，收进二级菜单，
+    // 一级只保留更可靠的「粘贴 BDUSS/STOKEN」。
+    var showWebLogin by remember { mutableStateOf(false) }
 
     // 仅在真正登录成功后自动进入主页。
     // 注意：绝不能把 settings.useMock 作为条件——settingsFlow 的初始占位值 useMock=true
@@ -74,29 +77,51 @@ fun LoginScreen(
         if (session !is AuthSession.Anonymous) onBack()
     }
 
-    ScreenScaffold(scrollState = listState) { padding ->        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
-            item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("登录腕盘", style = MaterialTheme.typography.titleLarge, color = Lime)
-                    Text("手表独立登录，无需手机 App", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                    Spacer(Modifier.height(12.dp))
-                    SplitToggleChip(
-                        checked = settings.loginMode == LoginMode.DEVICE_CODE,
-                        onCheckedChange = { vm.setLoginMode(if (it) LoginMode.DEVICE_CODE else LoginMode.WATCH_WEBVIEW) },
-                        onLabel = "设备码", offLabel = "手表登录",
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+    ScreenScaffold(scrollState = listState) { padding ->
+        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
+            if (showWebLogin) {
+                // 二级菜单：手表内网页登录（Gecko），标注实验性以免用户误当主用方式。
+                item {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                        Text("网页登录（实验性）", style = MaterialTheme.typography.titleLarge, color = Lime)
+                        Text("部分手表会闪退，不建议作为主用方式", style = MaterialTheme.typography.bodySmall, color = Coral)
+                        Spacer(Modifier.height(12.dp))
+                    }
                 }
-            }
-
-            if (settings.loginMode == LoginMode.DEVICE_CODE) {
-                item { DeviceCodeSection(deviceState, useMock = settings.useMock, onStart = { vm.startDeviceCode() }, onReset = { vm.resetDeviceState() }) }
-            } else {
                 item { WatchWebLoginSection(
                     onWebLogin = onWebLogin,
                     onPaste = { pasteBduss() },
                     onMock = { vm.setUseMock(true); onBack() },
+                    showWebLoginEntry = true,
                 ) }
+                item {
+                    PanChip("‹ 返回登录方式", onClick = { showWebLogin = false }, modifier = Modifier.fillMaxWidth())
+                }
+            } else {
+                item {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                        Text("登录腕盘", style = MaterialTheme.typography.titleLarge, color = Lime)
+                        Text("手表独立登录，无需手机 App", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                        Spacer(Modifier.height(12.dp))
+                        SplitToggleChip(
+                            checked = settings.loginMode == LoginMode.DEVICE_CODE,
+                            onCheckedChange = { vm.setLoginMode(if (it) LoginMode.DEVICE_CODE else LoginMode.WATCH_WEBVIEW) },
+                            onLabel = "设备码", offLabel = "手表登录",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
+                if (settings.loginMode == LoginMode.DEVICE_CODE) {
+                    item { DeviceCodeSection(deviceState, useMock = settings.useMock, onStart = { vm.startDeviceCode() }, onReset = { vm.resetDeviceState() }) }
+                } else {
+                    item { WatchWebLoginSection(
+                        onWebLogin = { showWebLogin = true },
+                        onPaste = { pasteBduss() },
+                        onMock = { vm.setUseMock(true); onBack() },
+                        showWebLoginEntry = false,
+                    ) }
+                }
             }
             loginFeedback?.let { msg ->
                 item {
@@ -133,19 +158,34 @@ fun LoginScreen(
 }
 
 @Composable
-private fun WatchWebLoginSection(onWebLogin: () -> Unit, onPaste: () -> Unit, onMock: () -> Unit) {
+private fun WatchWebLoginSection(
+    onWebLogin: () -> Unit,
+    onPaste: () -> Unit,
+    onMock: () -> Unit,
+    showWebLoginEntry: Boolean,
+) {
     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("手机号登录", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(4.dp))
-        Text("在手表上输入手机号，接收短信验证码即可登录；也支持账号密码。凭证自动捕获并加密保存。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-        Spacer(Modifier.height(12.dp))
-        Button(onClick = onWebLogin, modifier = Modifier.fillMaxWidth()) { Text("手机号登录（短信验证码）") }
-        Spacer(Modifier.height(8.dp))
-        PanChip("粘贴 BDUSS", onClick = onPaste, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(4.dp))
-        Text("建议同时带上 STOKEN：格式 BDUSS=值; STOKEN=值（缺失时部分接口会被拒绝）", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-        Spacer(Modifier.height(8.dp))
-        PanChip("以体验模式进入", selected = true, onClick = onMock, modifier = Modifier.fillMaxWidth())
+        if (showWebLoginEntry) {
+            // 二级页面：真正触发手表内 Gecko 网页登录。
+            Text("在手表内打开百度登录页", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text("需内置浏览器引擎，部分手表内存不足会闪退。登录成功后自动捕获凭证。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onWebLogin, modifier = Modifier.fillMaxWidth()) { Text("手机号登录（短信验证码）") }
+        } else {
+            // 一级页面：把最可靠的粘贴登录放在最显眼位置。
+            Text("粘贴 Cookie 登录（推荐）", style = MaterialTheme.typography.titleMedium, color = Lime)
+            Spacer(Modifier.height(4.dp))
+            Text("在手机登录后复制 BDUSS 与 STOKEN 粘贴进来，最稳定、秒开。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onPaste, modifier = Modifier.fillMaxWidth()) { Text("粘贴 BDUSS / STOKEN") }
+            Spacer(Modifier.height(4.dp))
+            Text("格式：BDUSS=值; STOKEN=值（缺 STOKEN 部分接口会被拒绝）", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+            Spacer(Modifier.height(12.dp))
+            PanChip("以体验模式进入", selected = true, onClick = onMock, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            PanChip("网页登录（实验性）›", onClick = onWebLogin, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 

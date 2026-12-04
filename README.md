@@ -43,11 +43,13 @@ app/src/main/kotlin/com/panwear/watch/
 > 风险：`client_secret` 打进 APK 无法真正保密，公开分发会被提取。正式产品应改由**服务端代理**持有 SecretKey，
 > 手表只向你的服务端交换 access_token。个人自用可接受此风险。
 
-## 如何登录（手表独立，无需手机）
-- **手机号登录（推荐）**：登录页点「手机号登录（短信验证码）」→ 手表 WebView 打开百度**手机版**登录页（wappass），输入手机号接收短信验证码即可登录（也支持账号密码）；成功后自动从 Cookie 捕获 BDUSS/STOKEN 加密保存（`WatchWebLoginActivity`）。
-  页面加载失败 / WebView 异常时会**在页面上显示具体原因**并写入 `crash.txt`，不会静默退出。
-- **设备码模式**：登录页点「获取设备码」→ 在任意设备浏览器打开 `verification_url` 输入用户码完成授权，手表轮询自动换 token。
-- **粘贴 BDUSS**：手表键盘输入 BDUSS 兜底。
+## 如何登录
+
+- **粘贴 BDUSS/STOKEN（推荐，最稳定）**：在手机装「腕盘 · 登录助手」→ 打开百度网盘登录 → 自动抓取 BDUSS/STOKEN →
+  点「复制完整 Cookie」→ 手表「登录腕盘 → 粘贴 BDUSS / STOKEN」粘贴。手机助手源码在 `phone/` 模块，独立分发、无需 GMS。
+- **设备码模式**：登录页切到「设备码」→ 点「获取设备码」→ 在任意设备浏览器打开 `verification_url` 输入用户码完成授权，手表轮询自动换 token。
+- **手机号登录（实验性，收在二级菜单）**：登录页「网页登录（实验性）›」→ 手表内 Gecko 引擎打开百度登录页。
+  国行三星手表（如 SM-L3150）无系统 WebView 且内存小，内置 Gecko 加载登录页易 OOM 闪退，连续崩溃会熔断并引导改用粘贴方式；不作为主用登录方式。
 - **Mock 模式**：设置里开启「体验模式」即可用内置演示数据体验全部功能。
 
 > 说明：设备码（openapi）只拿到 access_token，其文件接口仅能访问 `/apps/{appname}`；

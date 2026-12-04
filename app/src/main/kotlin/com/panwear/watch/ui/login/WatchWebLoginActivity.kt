@@ -79,13 +79,27 @@ class WatchWebLoginActivity : ComponentActivity() {
         // 检测上次是否非正常退出： Gecko 启动时写运行标记，只有页面完整加载
         // 完成才清除。若本次 onCreate 发现标记还在，说明上次进程在加载中途被杀。
         runCatching {
-            val flag = File(filesDir, "gecko_running.flag")
+            val flag = File(filesDir, CRASH_FLAG)
             if (flag.exists()) {
                 val startedAt = flag.readText().trim()
-                val elapsed = System.currentTimeMillis() - startedAt.toLongOrNull().let { it ?: System.currentTimeMillis() }
+                val elapsed = System.currentTimeMillis() - (startedAt.toLongOrNull() ?: System.currentTimeMillis())
                 log("检测到上次 Gecko 非正常退出：启动后 ${elapsed}ms 进程终止（未走到 onPageStop 成功）")
                 flag.delete()
+                // 连续异常退出计数：达到阈值就熔断，避免陷入「启动 → ~16s 崩溃 → 重启」死循环。
+                val cf = File(filesDir, CRASH_COUNT)
+                val n = (runCatching { cf.readText().trim().toIntOrNull() }.getOrNull() ?: 0) + 1
+                cf.writeText("$n")
+                log("Gecko 连续异常退出计数: $n / $CRASH_LIMIT")
             }
+        }
+        // 启动时记录可用内存：坐实是否为低内存杀手（LMK）SIGKILL。
+        // LMK 杀进程不会给 Java 层任何回调，日志里只会看到「启动后 N ms 进程终止」。
+        runCatching {
+            val am = getSystemService(android.app.ActivityManager::class.java)
+            val info = android.app.ActivityManager.MemoryInfo()
+            am?.getMemoryInfo(info)
+            log("内存快照 avail=${info.availMem / 1048576}MB total=${info.totalMem / 1048576}MB " +
+                "threshold=${info.threshold / 1048576}MB lowMemory=${info.lowMemory}")
         }
 
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -252,13 +266,21 @@ class WatchWebLoginActivity : ComponentActivity() {
     }
 
     private fun startGecko() {
+        // 熔断：Gecko 在本机反复崩溃（大概率 LMK 内存不足）时不再自动重启，
+        // 否则会陷入「启动 → ~16s 崩溃 → 重启」死循环。引导用户走轻量登录方式。
+        val crashes = runCatching { File(filesDir, CRASH_COUNT).readText().trim().toIntOrNull() }.getOrNull() ?: 0
+        if (crashes >= CRASH_LIMIT) {
+            log("触发熔断：Gecko 已连续异常退出 $crashes 次，停止自动启动，引导改用粘贴登录")
+            showGeckoFuseGuidance()
+            return
+        }
         web?.apply { runCatching { destroy() } }
         web = null
         statusView.text = "正在启动内置浏览器引擎（Gecko）…\n首次启动需要数秒。"
         // 进程被系统杀（LMK）或 native SIGSEGV 时，Java 的 UncaughtExceptionHandler
         // 抓不到。写「运行标记」：只有走到 onPageStop 成功才会清除；下次 onCreate
         // 若发现标记还在，说明上次是非正常退出，日志里直接标注。
-        File(filesDir, "gecko_running.flag").writeText("${System.currentTimeMillis()}")
+        File(filesDir, CRASH_FLAG).writeText("${System.currentTimeMillis()}")
         log("运行标记已写入（等待 onPageStop 清除）")
 
         // 在 Runtime 创建【之前】注入省内存 pref——创建后再改部分 pref 不生效。
@@ -285,16 +307,22 @@ class WatchWebLoginActivity : ComponentActivity() {
                 .lowMemoryDetection(false)          // 低内存时不主动回收，避免连锁崩溃
                 .crashHandler(GeckoCrashService::class.java) // native 崩溃 -> 写日志
                 .build()
-            // 进程内单例：已创建过则取现有实例，否则用精简配置创建。
-            // 若上次 create 抛异常但 Gecko 内部已占用单例槽位，getDefault 可把
-            // 那个实例取回，避免 "Only one GeckoRuntime instance is allowed" 连锁。
-            val existing = geckoRuntime ?: runCatching { GeckoRuntime.getDefault(applicationContext) }.getOrNull()
-            existing ?: GeckoRuntime.create(applicationContext, geckoSettings).also {
-                geckoRuntime = it
+            // 进程内单例：优先复用已创建的实例，其次取 Gecko 内部既有实例，
+            // 都没有才新建。进程被 LMK 杀后立刻重启时，native 单例槽位可能尚未
+            // 释放，getDefault 会短暂返回 null——短延迟重试几次，避免误报
+            // "Only one GeckoRuntime instance is allowed" 连锁 FATAL。
+            var rt = geckoRuntime
+            if (rt == null) {
+                repeat(3) { i ->
+                    rt = runCatching { GeckoRuntime.getDefault(applicationContext) }.getOrNull()
+                    if (rt != null || i == 2) return@repeat
+                    Thread.sleep(150)
+                }
             }
+            rt ?: GeckoRuntime.create(applicationContext, geckoSettings).also { geckoRuntime = it }
         } catch (e: Exception) {
             log("GeckoRuntime 创建失败: $e")
-            File(filesDir, "gecko_running.flag").runCatching { delete() }
+            File(filesDir, CRASH_FLAG).runCatching { delete() }
             showFatal("内置浏览器引擎启动失败", e)
             return
         }
@@ -317,8 +345,9 @@ class WatchWebLoginActivity : ComponentActivity() {
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 log("gecko onPageStop success=$success")
                 if (success) {
-                    // 页面完整加载完成 → 说明引擎扛住了最重的一步，清除运行标记。
-                    runCatching { File(filesDir, "gecko_running.flag").delete() }
+                    // 页面完整加载完成 → 引擎扛住了最重的一步：清运行标记 + 归零崩溃计数。
+                    runCatching { File(filesDir, CRASH_FLAG).delete() }
+                    runCatching { File(filesDir, CRASH_COUNT).writeText("0") }
                 }
                 progressBar.visibility = ViewGroup.GONE
                 if (success) {
@@ -479,6 +508,41 @@ class WatchWebLoginActivity : ComponentActivity() {
         ).apply { gravity = Gravity.CENTER })
     }
 
+    /**
+     * 崩溃熔断引导：Gecko 连续多次非正常退出后调用。
+     * 不再自动重启引擎（否则每 ~16s 崩一次无限循环），给用户两条明确出路：
+     * 推荐走轻量的「粘贴 BDUSS / STOKEN」登录；也保留手动再试一次的入口。
+     */
+    private fun showGeckoFuseGuidance() {
+        progressBar.visibility = ViewGroup.GONE
+        statusView.text = buildString {
+            append("内置浏览器在本手表上反复崩溃（内存不足）。\n\n")
+            append("建议改用「粘贴 BDUSS / STOKEN」登录：\n")
+            append("无需浏览器，打开更快、更稳定。\n")
+            append("入口：登录页 → 粘贴 Cookie 登录。")
+        }
+        val back = Button(this).apply {
+            text = "返回，用粘贴方式登录"
+            setOnClickListener { finish() }
+        }
+        root.addView(back, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+        val retry = Button(this).apply {
+            text = "仍要再试一次（可能再次崩溃）"
+            setOnClickListener {
+                runCatching { File(filesDir, CRASH_COUNT).writeText("0") }
+                runCatching { File(filesDir, CRASH_FLAG).delete() }
+                root.removeView(this)
+                root.removeView(back)
+                startGecko()
+            }
+        }
+        root.addView(retry, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+    }
+
     private fun String.param(key: String): String? =
         split(";").map { it.trim() }
             .firstOrNull { it.startsWith("$key=") }
@@ -486,6 +550,9 @@ class WatchWebLoginActivity : ComponentActivity() {
 
     private companion object {
         const val KEY_SAVED = "watch_web_login_saved"
+        const val CRASH_FLAG = "gecko_running.flag"
+        const val CRASH_COUNT = "gecko_crash_count.txt"
+        const val CRASH_LIMIT = 2   // 连续 2 次非正常退出即熔断，不再自动重启
 
         // GeckoRuntime 是进程内单例，需自行缓存（GeckoRuntime.getInstance() 包级可见，外部访问不到）
         @Volatile
