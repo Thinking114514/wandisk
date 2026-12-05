@@ -2,6 +2,14 @@
     <string name="app_name">腕盘伴侣</string>
     <string name="cancel">取消</string>
     <string name="webview_login_title">登录百度网盘</string>
+    <string name="login_done_capture">我登录好了</string>
+    <string name="capture_not_ready">还没读到登录凭证，请先在页面里完成登录，或稍等几秒再点</string>
+    <string name="btn_view_log">查看诊断日志</string>
+    <string name="btn_hide_log">收起日志</string>
+    <string name="btn_refresh_log">刷新</string>
+    <string name="btn_clear_log">清空</string>
+    <string name="btn_copy_log">复制日志</string>
+    <string name="log_section">诊断日志</string>
     <string name="search_requested">手表请求在手机上输入搜索词，点此输入</string>
     <string name="open_on_phone">收到手表「发送到手机查看」请求</string>
     <string name="status_section">手表连接</string>
