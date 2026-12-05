@@ -13,7 +13,6 @@ import com.panwear.watch.data.remote.BaiduConstants
 import com.panwear.watch.data.remote.BaiduPanApi
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import okio.Buffer
@@ -31,9 +30,9 @@ class TransferWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val id = inputData.getLong(KEY_ID, -1L)
         val task = dao.get(id) ?: return Result.success()
-        val mock = settings.settings.first().useMock
         return try {
-            if (mock) runSimulation(task) else when (task.type) {
+            // 体验模式（模拟传输）已移除，一律走真实上传/下载。
+            when (task.type) {
                 TransferType.DOWNLOAD.name -> runDownload(task)
                 else -> runUpload(task)
             }
@@ -62,21 +61,6 @@ class TransferWorker @AssistedInject constructor(
     private suspend fun checkPaused(id: Long): Boolean {
         val s = dao.get(id)?.status
         return s == TransferStatus.PAUSED.name || s == TransferStatus.CANCELLED.name
-    }
-
-    private suspend fun runSimulation(task: com.panwear.watch.data.local.TransferEntity) {
-        var done = task.bytesDone
-        val total = task.totalBytes.coerceAtLeast(1)
-        setForegroundAsync(TransferNotifications.foregroundInfo(applicationContext, task.id, task.displayName, 0))
-        while (coroutineContext.isActive && done < total) {
-            delay(200)
-            done = (done + total / 50 + 65536).coerceAtMost(total)
-            val pct = (done * 100 / total).toInt()
-            throttledUpdate(task.id, done, TransferStatus.RUNNING.name, total / 5)
-            setProgress(workDataOf("progress" to pct))
-            if (checkPaused(task.id)) return
-        }
-        dao.update(task.id, total, TransferStatus.COMPLETED.name, 0, null)
     }
 
     private suspend fun runDownload(task: com.panwear.watch.data.local.TransferEntity) {

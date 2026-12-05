@@ -2,7 +2,7 @@
 
 一个可直接编译运行的 Wear OS 3+（minSdk 30 / targetSdk 35）百度网盘应用。数据来自
 `pan.baidu.com` / `openapi.baidu.com` 的 Web 接口；UI 全部使用 Jetpack Compose +
-Wear Material 3 **Expressive（M3E）**。默认以 **Mock 数据源** 运行，无真实账号也能体验全部页面。
+Wear Material 3 **Expressive（M3E）**。需粘贴 BDUSS/STOKEN 登录查看真实网盘；也可「不登录继续」仅浏览界面（不含演示数据）。
 
 > 仅供个人学习与技术交流。百度网盘协议属逆向/非官方接口，随时可能失效；请勿用于商业、爬取或绕过风控。
 > 登录凭证等同于账号控制权，务必妥善保管。
@@ -25,7 +25,7 @@ app/src/main/kotlin/com/panwear/watch/
   data/model         领域模型
   data/local         Room / DataStore / 加密 TokenStore
   data/remote        BaiduPanApi（接口收敛层）、DTO、错误码映射
-  data/repository    PanRepository / Mock / Remote / Router
+  data/repository    PanRepository 接口 + Remote 真实实现（体验模式/Mock 已移除）
   data/wear          Data Layer 监听服务 + PhoneBridge
   transfer           WorkManager 传输调度与 Worker
   ui/screens        各页面；ui/components 复用组件；ui/navigation 路由
@@ -54,10 +54,11 @@ app/src/main/kotlin/com/panwear/watch/
     现已把凭证状态提升到 Activity 层，登录回调直接更新，凭证即时出现。
 - **手机号登录（实验性，收在二级菜单）**：登录页「网页登录（实验性）›」→ 用手表系统 WebView 打开百度登录页。
   国行三星手表（如 SM-L3150）出厂无系统 WebView，点进去会提示改用粘贴方式；不作为主用登录方式。
-- **Mock 模式**：设置里开启「体验模式」即可用内置演示数据体验全部功能。
+- **不登录继续**：登录页「不登录，继续浏览」可直接进入界面查看布局，**不注入任何演示数据**；主页显示「未登录」引导，各功能页需登录后才可用。
 
-> 说明：设备码登录（openapi）已从 v1.5.16 起移除——它只能访问 `/apps/{appname}` 目录，看不了网盘根目录，且用户体验差。
-> 浏览个人网盘需 BDUSS/STOKEN，通过手机助手抓取后粘贴获得。
+> 说明：体验模式（内置演示文件）已从 v1.5.18 起彻底移除——代码里的 Mock 数据源、模拟传输、演示缓存均已删除，
+> 升级后首次启动会一次性清空历史遗留的演示缓存索引。设备码登录（openapi）也从 v1.5.16 起移除。
+> 浏览个人网盘根目录需 BDUSS/STOKEN，通过手机助手抓取后粘贴获得。
 
 ## 编译运行
 ```bash
@@ -70,7 +71,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## 测试
 ```bash
-./gradlew :app:testDebugUnitTest          # 单元测试（错误码映射 / Mock 仓库 / 分片规划 + Compose UI）
+./gradlew :app:testDebugUnitTest          # 单元测试（错误码映射 / 分片规划 + Compose UI 启动冒烟）
 ```
 
 ## 已知限制与 TODO（未假装验证的字段）

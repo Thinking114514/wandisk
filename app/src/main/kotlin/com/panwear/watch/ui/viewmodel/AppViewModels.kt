@@ -31,8 +31,6 @@ class AuthViewModel @Inject constructor(
     private val settings: SettingsRepository,
 ) : ViewModel() {
     val session: StateFlow<AuthSession> = tokenStore.session
-    // Lazily：登录页不常驻时不必提前拉起 DataStore 读盘。
-    val settingsFlow = settings.settings.stateIn(viewModelScope, SharingStarted.Lazily, com.panwear.watch.data.local.PanSettings())
     // 免责声明：null = 尚未从 DataStore 加载完成（不显示弹窗，避免占位值闪窗）；false = 需要展示；true = 已同意。
     val disclaimerAccepted: StateFlow<Boolean?> = settings.settings
         .map { it.disclaimerAccepted as Boolean? }
@@ -42,15 +40,8 @@ class AuthViewModel @Inject constructor(
 
     fun acceptDisclaimer() = viewModelScope.launch { settings.setDisclaimerAccepted() }
 
-    fun setUseMock(value: Boolean) = viewModelScope.launch { settings.setUseMock(value) }
-
     fun loginWithCookies(bduss: String, stoken: String?) = viewModelScope.launch {
         runCatching { repository.loginWithCookies(bduss, stoken) }
-            .onSuccess {
-                // 真实凭证验证通过 = 用户明确要用自己的网盘，自动退出体验模式，
-                // 否则登录成功后浏览页仍是内置演示数据，令人困惑（v1.5.4 用户反馈）。
-                settings.setUseMock(false)
-            }
             .onFailure { _messages.emit("登录失败：${it.message}") }
     }
 
@@ -64,14 +55,12 @@ data class HomeUiState(
     val quota: QuotaInfo? = null,
     val account: AccountInfo? = null,
     val error: UiError? = null,
-    val useMock: Boolean = true,
     val isLoggedIn: Boolean = false,
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: PanRepository,
-    private val settings: SettingsRepository,
     private val tokenStore: TokenStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState())
@@ -79,10 +68,16 @@ class HomeViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            settings.settings.collect { s -> _state.value = _state.value.copy(useMock = s.useMock) }
-        }
-        viewModelScope.launch {
-            tokenStore.session.collect { s -> _state.value = _state.value.copy(isLoggedIn = s !is AuthSession.Anonymous) }
+            // 仅在「登录态发生翻转」时刷新：冷启动首次发射交给下面的延迟首刷，
+            // 避免同一帧重复请求；之后登录成功 / 退出登录立即反映到容量区。
+            var prevLogged: Boolean? = null
+            tokenStore.session.collect { s ->
+                val logged = s !is AuthSession.Anonymous
+                val changed = prevLogged != null && prevLogged != logged
+                prevLogged = logged
+                _state.value = _state.value.copy(isLoggedIn = logged, quota = null, account = null, error = null)
+                if (changed) refresh()
+            }
         }
         // 激进启动优化：网络请求（容量+账号，含 JSON 解析）推迟到首帧渲染完成后，
         // 冷启动第一屏完全不被网络阻塞，同时避免与首屏 Compose 测量/绘制争抢主线程。
@@ -93,7 +88,13 @@ class HomeViewModel @Inject constructor(
     }
 
     fun refresh() = viewModelScope.launch {
-        _state.value = _state.value.copy(isLoading = true, error = null)
+        // 「不登录继续」：未登录时不发任何网络请求，直接展示干净的未登录引导，
+        // 避免无效请求把整页染成红色错误态，也不写入无意义的 api_log。
+        if (tokenStore.session.value is AuthSession.Anonymous) {
+            _state.value = _state.value.copy(isLoading = false, quota = null, account = null, error = null, isLoggedIn = false)
+            return@launch
+        }
+        _state.value = _state.value.copy(isLoading = true, error = null, isLoggedIn = true)
         // 首屏只拉容量，拿到即渲染，绝不被会员探测拖慢（会员接口可能 404/超时）。
         runCatching { repository.quota() }
             .onSuccess { quota -> _state.value = _state.value.copy(isLoading = false, quota = quota, error = null) }
@@ -105,11 +106,6 @@ class HomeViewModel @Inject constructor(
             val q = _state.value.quota ?: return@launch
             _state.value = _state.value.copy(quota = q.copy(vipLevel = account.vipLevel), account = account)
         }
-    }
-
-    fun setUseMock(value: Boolean) = viewModelScope.launch {
-        settings.setUseMock(value)
-        refresh()
     }
 }
 
@@ -148,7 +144,6 @@ class SearchViewModel @Inject constructor(
 }
 
 data class SettingsUiState(
-    val useMock: Boolean = true,
     val concurrency: Int = 2,
     val chunkSizeMb: Int = 4,
     val isLoggedIn: Boolean = false,
@@ -166,13 +161,12 @@ class SettingsViewModel @Inject constructor(
         tokenStore.session,
     ) { s, session ->
         SettingsUiState(
-            useMock = s.useMock, concurrency = s.concurrency,
+            concurrency = s.concurrency,
             chunkSizeMb = s.chunkSizeMb, isLoggedIn = session !is AuthSession.Anonymous,
             accentColor = s.accentColor,
         )
     }.stateIn(viewModelScope, SharingStarted.Lazily, SettingsUiState())
 
-    fun setUseMock(v: Boolean) = viewModelScope.launch { settings.setUseMock(v) }
     fun setConcurrency(v: Int) = viewModelScope.launch { settings.setConcurrency(v) }
     fun setChunkSizeMb(v: Int) = viewModelScope.launch { settings.setChunkSizeMb(v) }
     fun setAccentColor(v: String) = viewModelScope.launch { settings.setAccentColor(v) }

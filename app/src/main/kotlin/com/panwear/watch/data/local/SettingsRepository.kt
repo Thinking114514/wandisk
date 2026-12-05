@@ -17,7 +17,6 @@ import javax.inject.Singleton
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore("pan_settings")
 
 data class PanSettings(
-    val useMock: Boolean = true,
     val concurrency: Int = 2,
     val chunkSizeMb: Int = 4,
     val maxRetries: Int = 2,
@@ -34,10 +33,8 @@ data class PanSettings(
 @Singleton
 class SettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val fileIndexDao: FileIndexDao,
 ) {
     private object Keys {
-        val useMock = booleanPreferencesKey("use_mock")
         val concurrency = intPreferencesKey("concurrency")
         val chunkSizeMb = intPreferencesKey("chunk_size_mb")
         val maxRetries = intPreferencesKey("max_retries")
@@ -53,7 +50,6 @@ class SettingsRepository @Inject constructor(
 
     val settings: Flow<PanSettings> = context.settingsDataStore.data.map { p ->
         PanSettings(
-            useMock = p[Keys.useMock] ?: true,
             concurrency = (p[Keys.concurrency] ?: 2).coerceIn(1, 2),
             chunkSizeMb = (p[Keys.chunkSizeMb] ?: 4).coerceIn(1, 16),
             maxRetries = (p[Keys.maxRetries] ?: 2).coerceIn(0, 5),
@@ -68,12 +64,6 @@ class SettingsRepository @Inject constructor(
         )
     }
 
-    suspend fun setUseMock(value: Boolean) {
-        context.settingsDataStore.edit { it[Keys.useMock] = value }
-        // 切换数据源（体验模式 ↔ 真实网盘）时清空浏览缓存索引，
-        // 避免真实模式下网络抖动回退缓存时，展示出体验模式遗留的演示文件。
-        fileIndexDao.clearAll()
-    }
     suspend fun setConcurrency(value: Int) = context.settingsDataStore.edit { it[Keys.concurrency] = value.coerceIn(1, 2) }
     suspend fun setChunkSizeMb(value: Int) = context.settingsDataStore.edit { it[Keys.chunkSizeMb] = value.coerceIn(1, 16) }
     suspend fun setSort(sortBy: String, sortOrder: String) = context.settingsDataStore.edit {

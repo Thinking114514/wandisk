@@ -83,14 +83,6 @@ fun SettingsScreen(
         edgeButton = { EdgeBack(onBack) },
     ) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
-            item { SectionTitle("数据源") }
-            item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("体验模式（Mock）", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
-                    Spacer(Modifier.height(4.dp))
-                    SplitToggleChip(checked = state.useMock, onCheckedChange = vm::setUseMock, onLabel = "开启", offLabel = "关闭", modifier = Modifier.fillMaxWidth())
-                }
-            }
             item { SectionTitle("登录") }
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -129,8 +121,8 @@ fun SettingsScreen(
             item { SectionTitle("关于") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("腕盘 v1.5.15（精简版）", style = MaterialTheme.typography.titleMedium)
-                    Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text("腕盘 v1.5.18", style = MaterialTheme.typography.titleMedium)
+                    Text("零 Google 框架依赖，登录与使用全程在手表完成。数据来自 pan.baidu.com / openapi.baidu.com 的 Web 接口，接口随时可能调整，仅限个人学习与合规使用。未登录可先浏览界面，查看真实文件需粘贴 BDUSS / STOKEN 登录。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Spacer(Modifier.height(8.dp))
                     PanChip("WebView 环境自检", onClick = { webViewProbe = probeWebView(context) }, modifier = Modifier.fillMaxWidth())
                     webViewProbe?.let {

@@ -9,8 +9,8 @@ import org.robolectric.annotation.ConscryptMode
 
 /**
  * 启动冒烟测试：完整走一遍「Application → Hilt 图 → MainActivity →
- * 登录页 → Mock 自动进入主页」的启动链路，验证设备外的启动崩溃
- * （含 TokenStore 加密失败降级路径）。
+ * 登录页」的启动链路，验证设备外的启动崩溃
+ * （含 TokenStore 加密失败降级路径）。体验模式移除后，登录页不再自动跳转主页。
  */
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -23,7 +23,7 @@ class MainActivityLaunchTest {
             scenario.onActivity { activity ->
                 assert(activity != null)
             }
-            // 等待 Compose 首帧、LaunchedEffect 自动跳转主页与首轮 Mock 数据加载。
+            // 等待 Compose 首帧与登录页首屏渲染完成。
             Thread.sleep(2000)
             scenario.onActivity { activity ->
                 assert(activity.window != null)

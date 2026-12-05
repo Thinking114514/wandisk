@@ -52,7 +52,7 @@ class RemotePanRepository @Inject constructor(
 
     private suspend fun <T> withCookie(block: suspend () -> T): T {
         if (tokenStore.session.value !is AuthSession.Cookie) {
-            throw BaiduApiException(null, null, null, ErrorAction.LOGIN, "浏览个人网盘需要手机下发 BDUSS 登录", false)
+            throw BaiduApiException(null, null, null, ErrorAction.LOGIN, "尚未登录，请先粘贴 BDUSS / STOKEN 登录后再查看网盘文件", false)
         }
         return block()
     }

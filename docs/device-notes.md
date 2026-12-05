@@ -3,6 +3,18 @@
 > 用户主力测试机：三星 Galaxy Watch7 44mm LTE（SM-L3150，Exynos W1000，Android 16 / API 36，Wear OS）。
 > 以下是真机实测得出的硬性结论，后续构建与发版**务必遵守**。
 
+## 体验模式（Mock 演示数据）已移除（2026-12-05 v1.5.18）
+
+- 用户要求「删体验模式、演示内容全删、改成不登录继续」。已彻底删除 `MockPanRepository`、
+  `PanRepositoryRouter`、`useMock` 设置项、`TransferWorker.runSimulation` 模拟传输、
+  `MockPanRepositoryTest`；DI 改为直接 `@Binds RemotePanRepository : PanRepository`。
+- 「不登录继续」= 登录页按钮直接 `onBack()` 进主页，**不改登录态、不注入任何假数据**：
+  `HomeViewModel.refresh()` 未登录时不发网络请求、主页显示「未登录」引导，各功能页
+  访问时由 `RemotePanRepository.withCookie` 给出「请先粘贴 BDUSS/STOKEN 登录」提示。
+- 旧版体验模式曾把演示文件写入 Room `file_index` 缓存（网络失败会回退显示，历史上反复
+  造成「浏览模式仍显示体验数据」）。v1.5.18 在 `PanWearApplication` 首次启动时用
+  `demo_cache_purged_v1` 标记**一次性清空**索引缓存，升级后不再出现残留演示文件。
+
 ## GeckoView 已移除（2026-12-05 v1.5.15）
 
 - v1.5.10~v1.5.13 连续 4 版省内存优化（关 Fission、关扩展进程、18 项 pref、largeHeap、

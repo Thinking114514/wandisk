@@ -10,7 +10,7 @@ import com.panwear.watch.data.local.FileIndexDao
 import com.panwear.watch.data.local.LibraryDao
 import com.panwear.watch.data.local.TransferDao
 import com.panwear.watch.data.repository.PanRepository
-import com.panwear.watch.data.repository.PanRepositoryRouter
+import com.panwear.watch.data.repository.RemotePanRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -22,8 +22,11 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AppModule {
+    // 体验模式（Mock 数据源）已移除：PanRepository 恒为真实网盘实现。
+    // 未登录时各处请求由 RemotePanRepository.withCookie 给出「请先登录」提示，
+    // 不再有任何内置演示数据。
     @Binds
-    abstract fun bindPanRepository(router: PanRepositoryRouter): PanRepository
+    abstract fun bindPanRepository(remote: RemotePanRepository): PanRepository
 }
 
 @Module

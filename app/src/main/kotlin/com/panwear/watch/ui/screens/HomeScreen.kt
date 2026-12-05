@@ -83,11 +83,19 @@ private fun HomeHeader(state: HomeUiState, onLogin: () -> Unit, onRetry: () -> U
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         when {
             state.isLoading -> LoadingState("正在读取容量…")
+            !state.isLoggedIn -> {
+                // 「不登录继续」：未登录时给出干净的引导，不显示红字错误、也不伪造容量数据。
+                Text("百度网盘", style = MaterialTheme.typography.titleLarge, color = Lime)
+                Spacer(Modifier.height(6.dp))
+                Text("未登录 · 登录后查看容量与文件", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                Spacer(Modifier.height(8.dp))
+                PanChip("去登录", selected = true, onClick = onLogin, modifier = Modifier.fillMaxWidth())
+            }
             state.error != null -> ErrorState(state.error?.message ?: "出错了", onRetry = onRetry, onLogin = onLogin)
             state.quota != null -> {
                 val q = state.quota
                 val ratio = q.usedRatio
-                Text(if (state.useMock) "体验模式" else "百度网盘", style = MaterialTheme.typography.titleLarge, color = Lime)
+                Text("百度网盘", style = MaterialTheme.typography.titleLarge, color = Lime)
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.fillMaxWidth().height(10.dp).background(TextMuted.copy(alpha = 0.3f), RoundedCornerShape(50))) {
                     Box(Modifier.fillMaxWidth(ratio).height(10.dp).background(Lime, RoundedCornerShape(50)))

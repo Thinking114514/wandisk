@@ -10,7 +10,11 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import com.panwear.watch.data.local.FileIndexDao
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
@@ -20,6 +24,8 @@ class PanWearApplication : Application(), Configuration.Provider, ImageLoaderFac
 
     // 懒加载：避免冷启动时在主线程同步构建 Coil 缓存（此前是启动卡顿源之一）。
     @Inject lateinit var imageLoader: dagger.Lazy<ImageLoader>
+    // 仅用于「移除体验模式后的一次性演示缓存清理」，懒加载不拖慢冷启动。
+    @Inject lateinit var fileIndexDao: dagger.Lazy<FileIndexDao>
 
     override val workManagerConfiguration: Configuration
         // 注意：setMaxSchedulerLimit 不能低于 20（WorkManager 硬性要求），否则 cancel 任务时直接抛
@@ -33,6 +39,23 @@ class PanWearApplication : Application(), Configuration.Provider, ImageLoaderFac
     override fun onCreate() {
         super.onCreate()
         installCrashReporter()
+        purgeLegacyDemoCacheOnce()
+    }
+
+    /**
+     * 体验模式（内置演示文件）已移除。旧版本曾把演示文件写入 Room 的 file_index 浏览缓存，
+     * 若不清理，升级后「不登录继续」或网络失败回退缓存时仍会显示这些假文件。
+     * 这里用一次性标记，在首次启动本版本时清空索引缓存，之后不再重复执行。
+     */
+    private fun purgeLegacyDemoCacheOnce() {
+        val flag = File(filesDir, "demo_cache_purged_v1")
+        if (flag.exists()) return
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                fileIndexDao.get().clearAll()
+                flag.createNewFile()
+            }
+        }
     }
 
     /**

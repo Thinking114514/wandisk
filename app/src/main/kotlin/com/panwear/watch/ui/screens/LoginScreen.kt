@@ -41,7 +41,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * 登录页：手表完全独立登录，不依赖手机伴侣 App。
  *  - 主用：粘贴 BDUSS/STOKEN（可配合手机端凭证助手获取）；
  *  - 备选：手表网页登录（依赖系统 WebView，收在二级菜单）；
- *  - 兜底：体验模式。
+ *  - 「不登录继续」：直接进入界面浏览布局，不注入任何演示数据，主页会提示去登录。
  */
 @Composable
 fun LoginScreen(
@@ -64,9 +64,7 @@ fun LoginScreen(
     // 收进二级菜单，一级只保留最可靠的「粘贴 BDUSS/STOKEN」。
     var showWebLogin by remember { mutableStateOf(false) }
 
-    // 仅在真正登录成功后自动进入主页。
-    // 注意：绝不能把 settings.useMock 作为条件——settingsFlow 的初始占位值 useMock=true
-    // 会在 DataStore 加载完成前触发导航，导致「登录页闪一下就被弹回主页」（v1.2.3 及之前的 bug）。
+    // 仅在真正登录成功后自动进入主页；「不登录继续」由按钮显式触发 onBack，不走这里。
     LaunchedEffect(session) {
         if (session !is AuthSession.Anonymous) onBack()
     }
@@ -85,7 +83,7 @@ fun LoginScreen(
                 item { WatchWebLoginSection(
                     onWebLogin = onWebLogin,
                     onPaste = { pasteBduss() },
-                    onMock = { vm.setUseMock(true); onBack() },
+                    onSkip = { onBack() },
                     showWebLoginEntry = true,
                 ) }
                 item {
@@ -102,7 +100,7 @@ fun LoginScreen(
                 item { WatchWebLoginSection(
                     onWebLogin = { showWebLogin = true },
                     onPaste = { pasteBduss() },
-                    onMock = { vm.setUseMock(true); onBack() },
+                    onSkip = { onBack() },
                     showWebLoginEntry = false,
                 ) }
             }
@@ -144,7 +142,7 @@ fun LoginScreen(
 private fun WatchWebLoginSection(
     onWebLogin: () -> Unit,
     onPaste: () -> Unit,
-    onMock: () -> Unit,
+    onSkip: () -> Unit,
     showWebLoginEntry: Boolean,
 ) {
     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -165,7 +163,9 @@ private fun WatchWebLoginSection(
             Spacer(Modifier.height(4.dp))
             Text("格式：BDUSS=值; STOKEN=值（缺 STOKEN 部分接口会被拒绝）", style = MaterialTheme.typography.labelSmall, color = TextMuted)
             Spacer(Modifier.height(12.dp))
-            PanChip("以体验模式进入", selected = true, onClick = onMock, modifier = Modifier.fillMaxWidth())
+            PanChip("不登录，继续浏览", onClick = onSkip, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(4.dp))
+            Text("仅查看界面，不含任何演示数据；查看真实文件需登录。", style = MaterialTheme.typography.labelSmall, color = TextMuted)
             Spacer(Modifier.height(8.dp))
             PanChip("网页登录（实验性）›", onClick = onWebLogin, modifier = Modifier.fillMaxWidth())
         }
