@@ -74,7 +74,10 @@ fun BrowseScreen(
         if (state.selection.isNotEmpty()) vm.copySelected(dest)
     }
 
-    LaunchedEffect(path) { if (state.path != path) vm.open(path) }
+    // 无条件触发首次加载：幂等由 ViewModel 的 loadedPath 守卫负责。
+    // 旧写法依赖 state.path != path，而初始 state.path="/" 与从主页进入的 path="/" 相等，
+    // 导致首次根本不加载、直接显示「此目录为空」（必须手动点刷新才有内容）。
+    LaunchedEffect(path) { vm.open(path) }
 
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }

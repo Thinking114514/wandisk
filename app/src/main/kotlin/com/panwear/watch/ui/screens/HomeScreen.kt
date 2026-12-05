@@ -96,7 +96,15 @@ private fun HomeHeader(state: HomeUiState, onLogin: () -> Unit, onRetry: () -> U
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${formatBytes(q.used)} / ${formatBytes(q.total)}", style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.width(8.dp))
-                    Text(vipLabel(q.vipLevel), style = MaterialTheme.typography.labelSmall, color = if (q.vipLevel == VipLevel.SVIP) Lime else Coral)
+                    Text(
+                        vipLabel(q.vipLevel),
+                        style = MaterialTheme.typography.labelSmall,
+                        // 会员用 Lime 突出；普通/未获取用中性灰，不再一律红色（避免被误读成报错）。
+                        color = when (q.vipLevel) {
+                            VipLevel.SVIP, VipLevel.VIP -> Lime
+                            else -> TextMuted
+                        },
+                    )
                 }
             }
         }
@@ -105,10 +113,10 @@ private fun HomeHeader(state: HomeUiState, onLogin: () -> Unit, onRetry: () -> U
 }
 
 private fun vipLabel(v: VipLevel) = when (v) {
-    VipLevel.SVIP -> "SVIP"
-    VipLevel.VIP -> "VIP"
+    VipLevel.SVIP -> "超级会员"
+    VipLevel.VIP -> "会员"
     VipLevel.NORMAL -> "普通用户"
-    VipLevel.UNKNOWN -> "会员状态未知"
+    VipLevel.UNKNOWN -> "会员未获取"
 }
 
 @Composable

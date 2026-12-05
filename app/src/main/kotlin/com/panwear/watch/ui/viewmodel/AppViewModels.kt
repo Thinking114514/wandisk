@@ -10,8 +10,6 @@ import com.panwear.watch.data.model.QuotaInfo
 import com.panwear.watch.data.model.UiError
 import com.panwear.watch.data.repository.PanRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,18 +94,16 @@ class HomeViewModel @Inject constructor(
 
     fun refresh() = viewModelScope.launch {
         _state.value = _state.value.copy(isLoading = true, error = null)
-        runCatching {
-            // 容量与账号信息并行请求，避免首页头部串行等待两次网络往返。
-            coroutineScope {
-                val quota = async { repository.quota() }
-                // 账号信息单独兜底：接口失败只影响昵称/会员显示，不让整页报错。
-                val account = async { runCatching { repository.account() }.getOrNull() }
-                quota.await() to account.await()
-            }
-        }.onSuccess { (quota, account) ->
-            _state.value = _state.value.copy(isLoading = false, quota = quota, account = account)
-        }.onFailure {
-            _state.value = _state.value.copy(isLoading = false, error = com.panwear.watch.data.remote.BaiduErrorMapper.toUi(it))
+        // 首屏只拉容量，拿到即渲染，绝不被会员探测拖慢（会员接口可能 404/超时）。
+        runCatching { repository.quota() }
+            .onSuccess { quota -> _state.value = _state.value.copy(isLoading = false, quota = quota, error = null) }
+            .onFailure { _state.value = _state.value.copy(isLoading = false, error = com.panwear.watch.data.remote.BaiduErrorMapper.toUi(it)) }
+        // 会员等级独立异步补充：成功回填 quota.vipLevel（主页读的就是这个字段），
+        // 失败静默保持 UNKNOWN，不影响容量显示。
+        launch {
+            val account = runCatching { repository.account() }.getOrNull() ?: return@launch
+            val q = _state.value.quota ?: return@launch
+            _state.value = _state.value.copy(quota = q.copy(vipLevel = account.vipLevel), account = account)
         }
     }
 

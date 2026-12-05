@@ -10,7 +10,9 @@
 | 列表 | `GET https://pan.baidu.com/api/list` | `dir,start,limit,order,channel=chunlei,web=1,app_id=250528,clienttype=0`，Cookie:BDUSS，UA/Referer 网页通道 | `errno,list[].fs_id/server_filename/path/isdir/size/server_mtime/category/md5/thumbs,has_more`（网页通道字段，`has_more` 以抓包复核） |
 | 搜索 | `GET https://pan.baidu.com/api/search` | `key,page,num,recursion=1` + 网页公共参数 | 同 list 的 `errno,list[]` |
 | 容量 | `GET https://pan.baidu.com/api/quota` | `checkfree=1,checkexpire=1` | `errno,total,used,free,expire`（官方 openapi 同字段） |
-| 会员/身份 | `GET https://pan.baidu.com/api/membership/user` | `web=1,clienttype=0` | `level,is_vip,expire_time`（**TODO: verify**，非官方文档） |
+| 会员/身份（主，v1.5.17） | `GET https://pan.baidu.com/rest/2.0/xpan/nas?method=uinfo` | `method=uinfo` + 公共参数 | `errno,vip_type`（0普通/1会员/2超会），网页 Cookie 通道可用，官方开放平台字段 |
+| 会员/身份（降级） | `GET https://pan.baidu.com/rest/2.0/membership/user` | `method=query` + 公共参数 | `vip_type,level,current_level,is_vip`（字段较杂，宽松解析） |
+| ~~会员/身份（旧，已弃用）~~ | `GET https://pan.baidu.com/api/membership/user` | `web=1,clienttype=0` | **Cookie 通道实测 HTTP 404**，v1.5.17 起不再使用 |
 | 模板变量 | `GET https://pan.baidu.com/api/gettemplatevariable` | `fields=["bdstoken","sign","timestamp","uk"]` | `errno,result.{bdstoken,sign,timestamp,uk}` |
 | 下载直链 | `GET https://pan.baidu.com/api/download` | `sign,timestamp,fidlist=[fs_id],type=dlink` | `errno,dlink` |
 | 新建文件夹 | `GET https://pan.baidu.com/api/create` | `a=commit,path,isdir=1,block_list=[]` | `errno` |

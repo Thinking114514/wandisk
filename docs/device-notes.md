@@ -30,6 +30,26 @@
 - 主力登录方式定为「粘贴 BDUSS + STOKEN」，配套手机端「腕盘 · 登录助手」（phone 模块，
   手机 WebView 登录 → 抓 BDUSS/STOKEN → 复制完整 Cookie，1.4MB，无 GMS 依赖）。
 
+## 交互与会员状态修复（2026-12-05 v1.5.17）
+
+- **浏览页首屏必显「此目录为空」，需手动刷新才有内容**：根因是 `BrowseUiState` 初始
+  `path="/"` 且 `isLoading=false`，而从主页「浏览文件」传入的 path 恰好也是 `/`，
+  `LaunchedEffect` 里 `state.path != path` 为 false → 首次完全不发请求，直接落到空态分支。
+  修复：初始 `path=""` 哨兵 + `isLoading=true`，Screen 无条件触发 `open(path)`，
+  ViewModel 用 `loadedPath` 做幂等（避免重组重复请求），`refresh()`/`setSort()` 强制重载。
+  **教训：状态机初始值不要与真实入参撞车。**
+- **主页会员状态恒为「会员状态未知」（红色 Coral）**：三重原因——
+  ①主页读的是 `QuotaInfo.vipLevel`，但 `quota()` 构造时从未设置该字段（默认 UNKNOWN）；
+  ②真正解析会员的 `account()` 走 `api/membership/user`，在网页 Cookie 通道实测 404，异常被吞掉；
+  ③`account()` 结果存在 `state.account`，主页却没用。
+  修复：改用网页端 **`rest/2.0/xpan/nas?method=uinfo`**（Cookie 通道可用，返回
+  `vip_type`: 0普通/1会员/2超会，项目里 `NasDto` 早已为此定义却从未接上）为主接口，
+  降级 `rest/2.0/membership/user?method=query`；结果按 BDUSS 前缀缓存、切换账号自动失效。
+  `HomeViewModel.refresh()` 拆成「容量快速刷首屏 + 会员等级异步补充回填」，
+  探测走**不重试、5s 超时**的轻量通道，绕开 `execute()` 的 3 次重试与全局节流锁，
+  不拖慢首屏。会员配色改为 SVIP/VIP=Lime、普通/未获取=中性灰（不再一律红色像报错）。
+  - 若真机仍显示「会员未获取」，导出 `api_log.txt` 看 `vip`/`uinfo` 行即可定位是哪个接口不通。
+
 ## ABI（2026-12-04 实测确认）
 
 - **手表固件实际使用 32 位 `armeabi-v7a` 用户空间**——用户确认 `腕盘-watch-standalone-v1.5.10-armv7.apk`（versionCode 42）安装成功。

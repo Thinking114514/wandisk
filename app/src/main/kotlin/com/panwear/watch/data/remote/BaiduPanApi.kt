@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -47,6 +48,9 @@ class BaiduPanApi @Inject constructor(
     private val throttle = Mutex()
     private val refreshMutex = Mutex()
     private var lastRequestNanos = 0L
+    // 会员等级缓存：key 为当前 BDUSS 前缀，切换账号自动失效，避免每次进主页都重复探测。
+    @Volatile private var cachedVip: VipLevel? = null
+    @Volatile private var cachedVipFor: String? = null
 
     // ---------- 通用执行 ----------
 
@@ -131,27 +135,81 @@ class BaiduPanApi @Inject constructor(
         return com.panwear.watch.data.model.PanPage(items, (page - 1) * limit, dto.has_more == 1)
     }
 
+    /** 查询当前会员等级；结果按会话指纹缓存，切换账号自动失效。 */
+    suspend fun currentVipLevel(): VipLevel {
+        val fingerprint = (tokenStore.session.value as? AuthSession.Cookie)?.bduss?.take(16)
+        cachedVip?.let { if (cachedVipFor == fingerprint) return it }
+        val vip = probeVipLevel()
+        cachedVip = vip
+        cachedVipFor = fingerprint
+        return vip
+    }
+
+    /**
+     * 会员等级探测。刻意绕开 execute() 的重试/节流：探测接口缺失时会 404，
+     * 若走 execute 会重试 3 次并占用全局节流锁，拖慢首屏容量与后续操作。
+     * 这里直接 GET、带短超时、不重试，最多 2 个请求，失败静默降级 UNKNOWN。
+     *  1) rest/2.0/xpan/nas?method=uinfo —— 网页 Cookie 通道可用，返回 vip_type
+     *     （0=普通用户 / 1=普通会员 VIP / 2=超级会员 SVIP），项目里的 NasDto 即为此定义；
+     *  2) rest/2.0/membership/user?method=query —— 会员中心查询接口（纯 Cookie 通道可用），
+     *     字段较杂，宽松解析 vip_type / is_vip / level / current_level。
+     */
+    private suspend fun probeVipLevel(): VipLevel = withContext(Dispatchers.IO) {
+        // 复用 execute() 的同一套公共参数（channel/app_id/web/clienttype），
+        // UA/Referer/Cookie 由 OkHttp interceptor 统一注入，无需重复设置。
+        val common = PAN_COMMON_PARAMS
+        // 主接口：uinfo（读取 vip_type；必须确认字段真的存在，避免把「无该字段」误判成普通用户）
+        runCatching {
+            val resp = withTimeout(5000L) { service.get("rest/2.0/xpan/nas", common + mapOf("method" to "uinfo")) }
+            val body = resp.body()?.string().orEmpty()
+            if (resp.isSuccessful && body.isNotBlank()) {
+                val obj = json.parseToJsonElement(body).jsonObject
+                val type = obj["vip_type"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+                if ((obj["errno"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0) == 0 && type != null) {
+                    val vip = when (type) { 2 -> VipLevel.SVIP; 1 -> VipLevel.VIP; else -> VipLevel.NORMAL }
+                    apiLog.append("rest/2.0/xpan/nas", "uinfo vip_type=$type -> $vip")
+                    return@withContext vip
+                }
+            }
+        }
+        // 降级：会员中心 query（宽松解析多种字段）
+        runCatching {
+            val resp = withTimeout(5000L) {
+                service.get("rest/2.0/membership/user", common + mapOf("method" to "query"))
+            }
+            val body = resp.body()?.string().orEmpty()
+            if (resp.isSuccessful && body.isNotBlank()) {
+                val obj = json.parseToJsonElement(body).jsonObject
+                val type = obj["vip_type"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+                val level = obj["level"]?.jsonPrimitive?.contentOrNull
+                    ?: obj["current_level"]?.jsonPrimitive?.contentOrNull
+                val isVip = obj["is_vip"]?.jsonPrimitive?.contentOrNull
+                val vip = when {
+                    type == 2 || level?.contains("svip", true) == true -> VipLevel.SVIP
+                    type == 1 || level?.contains("vip", true) == true -> VipLevel.VIP
+                    type != null || isVip == "1" || isVip == "true" -> VipLevel.NORMAL
+                    else -> return@runCatching
+                }
+                apiLog.append("rest/2.0/membership/user", "type=$type level=$level isVip=$isVip -> $vip")
+                return@withContext vip
+            }
+        }
+        apiLog.append("vip", "会员接口均不可用，降级 UNKNOWN")
+        VipLevel.UNKNOWN
+    }
+
     suspend fun quota(): QuotaInfo {
         val dto = json.decodeFromString<QuotaDto>(execute("api/quota", mapOf("checkfree" to "1", "checkexpire" to "1")).toString())
+        // 配额接口本身不返回会员等级，主页的会员状态由 HomeViewModel 异步补充（见下），
+        // 这里只保留容量，确保首屏不被会员探测拖慢。
         return QuotaInfo(total = dto.total, used = dto.used, free = dto.free)
     }
 
-    suspend fun account(): com.panwear.watch.data.model.AccountInfo {
-        // 注意：api/membership/user 在网页 Cookie 通道下不存在（HTTP 404，已实测），
-        // 仅 OAuth(access_token) 通道可用。账号信息失败时降级为"未知"，
-        // 绝不能抛异常——否则主页 quota 正常也会整页报错。
-        return try {
-            val dto = json.decodeFromString<MembershipDto>(execute("api/membership/user", mapOf("web" to "1", "clienttype" to "0")).toString())
-            val vip = when {
-                dto.level?.equals("svip", true) == true || dto.level?.contains("svip", true) == true -> VipLevel.SVIP
-                dto.isVip || !dto.level.isNullOrBlank() -> VipLevel.VIP
-                else -> VipLevel.NORMAL
-            }
-            com.panwear.watch.data.model.AccountInfo(displayName = null, vipLevel = vip)
-        } catch (e: Exception) {
-            com.panwear.watch.data.model.AccountInfo(displayName = null, vipLevel = VipLevel.UNKNOWN)
-        }
-    }
+    suspend fun account(): com.panwear.watch.data.model.AccountInfo =
+        com.panwear.watch.data.model.AccountInfo(
+            displayName = null,
+            vipLevel = runCatching { currentVipLevel() }.getOrDefault(VipLevel.UNKNOWN),
+        )
 
     // ---------- 文件操作 ----------
 

@@ -32,9 +32,14 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class BrowseUiState(
-    val path: String = "/",
+    // 哨兵：初始为空串表示「尚未定位到任何目录」。
+    // 不能默认 "/"——从主页「浏览文件」传入的 path 恰好也是 "/"，原判断
+    // state.path != path 会为 false，导致首次进入根本不发请求，直接渲染空态。
+    val path: String = "",
     val items: List<PanItem> = emptyList(),
-    val isLoading: Boolean = false,
+    // 初始即为加载中：首次进入渲染 LoadingState，避免 LaunchedEffect 触发前
+    // 抢先渲染「此目录为空」的空态（v1.5.16 及之前首屏必闪空目录）。
+    val isLoading: Boolean = true,
     val hasMore: Boolean = false,
     val start: Int = 0,
     val error: UiError? = null,
@@ -57,13 +62,24 @@ class BrowseViewModel @Inject constructor(
     val state: StateFlow<BrowseUiState> = _state.asStateFlow()
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages = _messages.asSharedFlow()
+    // 已经发起过加载的路径。LaunchedEffect 在重组/返回时会再次触发，
+    // 靠它避免对同一目录重复请求；refresh() 与 setSort() 会显式清标记以强制重载。
+    private var loadedPath: String? = null
 
-    fun open(path: String) = viewModelScope.launch {
-        _state.value = _state.value.copy(path = normalizeDir(path), items = emptyList(), start = 0, hasMore = false, selection = emptySet())
-        load(reset = true)
+    fun open(path: String) {
+        val dir = normalizeDir(path)
+        if (loadedPath == dir && !_state.value.isLoading) return
+        loadedPath = dir
+        viewModelScope.launch {
+            _state.value = _state.value.copy(path = dir, items = emptyList(), start = 0, hasMore = false, selection = emptySet())
+            load(reset = true)
+        }
     }
 
-    fun refresh() = viewModelScope.launch { load(reset = true) }
+    fun refresh() = viewModelScope.launch {
+        loadedPath = _state.value.path
+        load(reset = true)
+    }
 
     fun load(reset: Boolean = false) = viewModelScope.launch {
         val cur = _state.value
