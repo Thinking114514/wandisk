@@ -1,5 +1,7 @@
 package com.panwear.watch.ui.screens
 
+import com.panwear.watch.R
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -15,7 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
+import com.panwear.watch.ui.theme.PanScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.panwear.watch.data.model.FavoriteRecord
 import com.panwear.watch.data.model.PanItem
@@ -32,7 +34,7 @@ import kotlinx.coroutines.delay
 fun FavoritesScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryViewModel = hiltViewModel()) {
     val list by vm.favorites.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
-    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
+    PanScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { Text("收藏", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
             if (list.isEmpty()) item { EmptyState("还没有收藏") }
@@ -52,14 +54,15 @@ fun RecentsScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryView
     val list by vm.recents.collectAsStateWithLifecycle()
     var undo by remember { mutableStateOf<RecentRecord?>(null) }
     val listState = rememberScalingLazyListState()
-    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
+    PanScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item { Text("最近访问", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
-            item { PanChip("清空记录", onClick = { vm.clearRecents() }, modifier = Modifier.padding(horizontal = 12.dp)) }
+            item { PanChip("清空记录", iconRes = R.drawable.ic_win11_delete, onClick = { vm.clearRecents() }, modifier = Modifier.padding(horizontal = 12.dp)) }
             if (undo != null) {
                 item {
                     PanChip(
                         "撤销删除",
+                        iconRes = R.drawable.ic_win11_restore,
                         selected = true,
                         onClick = { vm.restoreRecent(undo!!.toPanItem()); undo = null },
                         modifier = Modifier.padding(horizontal = 12.dp),

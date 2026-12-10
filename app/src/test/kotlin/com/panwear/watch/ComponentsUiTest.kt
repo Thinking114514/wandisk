@@ -32,7 +32,7 @@ class ComponentsUiTest {
 
     @Test fun statePane_actionIsClickable() {
         var clicked = false
-        rule.setContent { PanWearTheme { StatePane("⚠", "出错了", actionLabel = "重试", onAction = { clicked = true }) } }
+        rule.setContent { PanWearTheme { StatePane({}, "出错了", actionLabel = "重试", onAction = { clicked = true }) } }
         rule.onNodeWithText("重试").performClick()
         rule.waitForIdle()
         assert(clicked)

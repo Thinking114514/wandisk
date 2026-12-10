@@ -37,11 +37,16 @@ class AuthViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages = _messages.asSharedFlow()
+    /** 登录成功事件：由「本次登录动作」驱动页面返回，不依赖 session 状态推断
+     * （否则已登录用户点「重新登录」进来会因 session 已是登录态而被立刻弹回）。 */
+    private val _loginSuccess = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val loginSuccess = _loginSuccess.asSharedFlow()
 
     fun acceptDisclaimer() = viewModelScope.launch { settings.setDisclaimerAccepted() }
 
     fun loginWithCookies(bduss: String, stoken: String?) = viewModelScope.launch {
         runCatching { repository.loginWithCookies(bduss, stoken) }
+            .onSuccess { _loginSuccess.emit(Unit) }
             .onFailure { _messages.emit("登录失败：${it.message}") }
     }
 
@@ -145,9 +150,11 @@ class SearchViewModel @Inject constructor(
 
 data class SettingsUiState(
     val concurrency: Int = 2,
-    val chunkSizeMb: Int = 4,
+    val chunkSizeMb: Int = 0,
     val isLoggedIn: Boolean = false,
     val accentColor: String = "#D7FF3F",
+    val screenShapeMode: String = "auto",
+    val bouncyEnabled: Boolean = false,
 )
 
 @HiltViewModel
@@ -164,12 +171,16 @@ class SettingsViewModel @Inject constructor(
             concurrency = s.concurrency,
             chunkSizeMb = s.chunkSizeMb, isLoggedIn = session !is AuthSession.Anonymous,
             accentColor = s.accentColor,
+            screenShapeMode = s.screenShapeMode,
+            bouncyEnabled = s.bouncyEnabled,
         )
     }.stateIn(viewModelScope, SharingStarted.Lazily, SettingsUiState())
 
     fun setConcurrency(v: Int) = viewModelScope.launch { settings.setConcurrency(v) }
     fun setChunkSizeMb(v: Int) = viewModelScope.launch { settings.setChunkSizeMb(v) }
     fun setAccentColor(v: String) = viewModelScope.launch { settings.setAccentColor(v) }
+    fun setScreenShapeMode(v: String) = viewModelScope.launch { settings.setScreenShapeMode(v) }
+    fun setBouncyEnabled(v: Boolean) = viewModelScope.launch { settings.setBouncyEnabled(v) }
     fun logout() = viewModelScope.launch { repository.logout() }
     fun clearCache() {
         // Coil 磁盘缓存由 Application 生命周期管理，这里仅清 Room 索引（见 Screen 的 fileIndexDao 清理）。

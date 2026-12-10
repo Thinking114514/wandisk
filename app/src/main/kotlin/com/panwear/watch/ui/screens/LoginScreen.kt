@@ -1,5 +1,13 @@
 package com.panwear.watch.ui.screens
 
+
+
+import androidx.compose.foundation.layout.width
+
+import com.panwear.watch.ui.components.ButtonIcon
+
+import com.panwear.watch.R
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -18,17 +28,19 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material3.Button
+import com.panwear.watch.ui.components.JellyButton as Button
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
+import com.panwear.watch.ui.theme.PanScreenScaffold
 import androidx.wear.compose.material3.Text
-import com.panwear.watch.data.model.AuthSession
 import com.panwear.watch.ui.components.PanChip
+import com.panwear.watch.ui.components.iosPress
 import com.panwear.watch.ui.components.rememberRemoteInputLauncher
 import com.panwear.watch.ui.theme.Coral
 import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.AuthViewModel
+import com.panwear.watch.ui.viewmodel.ShizukuViewModel
+import com.panwear.watch.shizuku.ShizukuManager
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -48,8 +60,10 @@ fun LoginScreen(
     onBack: () -> Unit,
     onWebLogin: () -> Unit = {},
     vm: AuthViewModel = hiltViewModel(),
+    shizukuVm: ShizukuViewModel = hiltViewModel(),
 ) {
-    val session by vm.session.collectAsStateWithLifecycle()
+    val shizukuState by shizukuVm.state.collectAsStateWithLifecycle()
+    val shizukuGuideDone by shizukuVm.guideDone.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
     val pasteBduss = rememberRemoteInputLauncher("粘贴 BDUSS（建议连 STOKEN 一起）") { raw ->
         // 兼容多种粘贴内容：裸 BDUSS 值、"BDUSS=xxx;"、整段 Cookie（含 STOKEN）、
@@ -64,12 +78,13 @@ fun LoginScreen(
     // 收进二级菜单，一级只保留最可靠的「粘贴 BDUSS/STOKEN」。
     var showWebLogin by remember { mutableStateOf(false) }
 
-    // 仅在真正登录成功后自动进入主页；「不登录继续」由按钮显式触发 onBack，不走这里。
-    LaunchedEffect(session) {
-        if (session !is AuthSession.Anonymous) onBack()
-    }
+    // 只在「本次登录动作成功」时才自动回主页。
+    // 关键修复：旧逻辑用 `if (session !is Anonymous) onBack()` 判断，
+    // 已登录用户点「重新登录」→ 进入登录页时 session 已是登录态 → 立刻 onBack →
+    // 表现就是「闪一下就没了」。改用 loginSuccess 事件，只有真正完成一次登录才返回。
+    LaunchedEffect(Unit) { vm.loginSuccess.collect { onBack() } }
 
-    ScreenScaffold(scrollState = listState) { padding ->
+    PanScreenScaffold(scrollState = listState) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             if (showWebLogin) {
                 // 二级菜单：手表内网页登录，依赖系统 WebView 组件（部分固件缺失）。
@@ -87,7 +102,7 @@ fun LoginScreen(
                     showWebLoginEntry = true,
                 ) }
                 item {
-                    PanChip("‹ 返回登录方式", onClick = { showWebLogin = false }, modifier = Modifier.fillMaxWidth())
+                    PanChip("返回登录方式", iconRes = R.drawable.ic_win11_back, onClick = { showWebLogin = false }, modifier = Modifier.fillMaxWidth())
                 }
             } else {
                 item {
@@ -112,7 +127,7 @@ fun LoginScreen(
             item {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Text("合规提示", style = MaterialTheme.typography.labelMedium, color = TextMuted)
-                    Text("本应用需你的账号授权，凭证仅加密存储在本机，不会上传。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text("本应用需你的账号授权，凭证仅加密存储在本机，不会上传到任何服务器。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
             }
         }
@@ -125,12 +140,54 @@ fun LoginScreen(
             visible = true,
             onDismissRequest = { /* 必须点确认才可继续，不支持滑动关闭 */ },
             confirmButton = {
-                Button(onClick = { vm.acceptDisclaimer() }) { Text("我已阅读并同意") }
+                Button(onClick = { vm.acceptDisclaimer() }, modifier = Modifier.iosPress()) { Text("我已阅读并同意") }
             },
-            title = { Text("免责声明") },
+            title = { Text("使用说明与免责声明") },
+            text = {
+                // 社区分发版：说明性质、凭证存放位置、接口风险与责任边界；内容较长，可上下滚动查看。
+                // 注意：Wear 的 AlertDialog 以无限高度测量 text 插槽，这里绝不能套 verticalScroll
+                // （会抛 "Vertically scrollable component was measured with an infinity maximum height"）。
+                Text(
+                    "本应用是第三方非官方百度网盘客户端，与百度公司无关联，免费、无广告。\n\n" +
+                        "登录需自行提供 BDUSS / STOKEN（等同登录态），仅加密保存在本机，不上传任何服务器。\n\n" +
+                        "接口非官方开放，可能失效或触发风控，建议用小号；请遵守网盘协议与法律法规，使用风险自负。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+        )
+    }
+
+    // API_V23 是 dangerous 运行时权限，需通过系统弹窗授予。
+    val shizukuPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> shizukuVm.onFrameworkGrantResult(granted) }
+
+    // 首次引导：同意免责声明后，引导申请 Shizuku 权限（用于文件管理访问手表全盘）。
+    // 需先安装并启动 Shizuku/Sui；已授权或跳过则不再弹出。
+    if (disclaimerAccepted == true && shizukuGuideDone == false && !shizukuState.granted) {
+        androidx.wear.compose.material3.AlertDialog(
+            visible = true,
+            onDismissRequest = { shizukuVm.markGuideDone() },
+            confirmButton = {
+                Button(onClick = {
+                    if (shizukuVm.frameworkGranted()) {
+                        shizukuVm.request()  // 框架权限已授予，走 Shizuku 申请
+                    } else {
+                        shizukuPermLauncher.launch(ShizukuManager.PERM) // 先拿系统运行时权限
+                    }
+                    shizukuVm.markGuideDone() // 无论结果如何不再重复弹，避免卡引导
+                }) { Text("申请权限") }
+            },
+            dismissButton = {
+                Button(onClick = { shizukuVm.markGuideDone() }, modifier = Modifier.iosPress()) { Text("跳过") }
+            },
+            title = { Text("文件访问权限") },
             text = {
                 Text(
-                    "本应用为第三方网盘客户端，与百度官方无关。使用需自行登录个人账号，凭证仅加密存储在本机；网盘接口非官方开放，随时可能失效或触发账号风控。本应用仅供个人学习与合规使用，请勿用于任何违法用途，使用产生的一切风险与后果由使用者自行承担。",
+                    if (shizukuState.available)
+                        "文件管理需 Shizuku 权限才能浏览手表全盘文件。点「申请权限」在 Shizuku 中授权；可在设置里随时重试。"
+                    else
+                        "文件管理需 Shizuku 权限。请先在手表安装并启动 Shizuku（或 Magisk 的 Sui 模块），再回来点「申请权限」。可稍后在设置里重试。",
                     style = MaterialTheme.typography.bodySmall,
                 )
             },
@@ -152,22 +209,30 @@ private fun WatchWebLoginSection(
             Spacer(Modifier.height(4.dp))
             Text("依赖系统 WebView 组件；若本机未内置（部分手表固件缺失），会提示改用粘贴方式。登录成功后自动捕获凭证。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
             Spacer(Modifier.height(12.dp))
-            Button(onClick = onWebLogin, modifier = Modifier.fillMaxWidth()) { Text("手机号登录（短信验证码）") }
+            Button(onClick = onWebLogin, modifier = Modifier.fillMaxWidth().iosPress()) {
+                ButtonIcon(R.drawable.ic_win11_phone, tint = MaterialTheme.colorScheme.onPrimary)
+                Spacer(Modifier.width(6.dp))
+                Text("手机号登录（短信验证码）")
+            }
         } else {
             // 一级页面：把最可靠的粘贴登录放在最显眼位置。
             Text("粘贴 Cookie 登录（推荐）", style = MaterialTheme.typography.titleMedium, color = Lime)
             Spacer(Modifier.height(4.dp))
             Text("在手机登录后复制 BDUSS 与 STOKEN 粘贴进来，最稳定、秒开。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
             Spacer(Modifier.height(12.dp))
-            Button(onClick = onPaste, modifier = Modifier.fillMaxWidth()) { Text("粘贴 BDUSS / STOKEN") }
+            Button(onClick = onPaste, modifier = Modifier.fillMaxWidth().iosPress()) {
+                ButtonIcon(R.drawable.ic_win11_copy, tint = MaterialTheme.colorScheme.onPrimary)
+                Spacer(Modifier.width(6.dp))
+                Text("粘贴 BDUSS / STOKEN")
+            }
             Spacer(Modifier.height(4.dp))
             Text("格式：BDUSS=值; STOKEN=值（缺 STOKEN 部分接口会被拒绝）", style = MaterialTheme.typography.labelSmall, color = TextMuted)
             Spacer(Modifier.height(12.dp))
-            PanChip("不登录，继续浏览", onClick = onSkip, modifier = Modifier.fillMaxWidth())
+            PanChip("不登录，继续浏览", iconRes = R.drawable.ic_win11_eye, onClick = onSkip, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
             Text("仅查看界面，不含任何演示数据；查看真实文件需登录。", style = MaterialTheme.typography.labelSmall, color = TextMuted)
             Spacer(Modifier.height(8.dp))
-            PanChip("网页登录（实验性）›", onClick = onWebLogin, modifier = Modifier.fillMaxWidth())
+            PanChip("网页登录（实验性）", iconRes = R.drawable.ic_win11_globe, onClick = onWebLogin, modifier = Modifier.fillMaxWidth())
         }
     }
 }

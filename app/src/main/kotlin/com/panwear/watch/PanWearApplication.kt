@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Process
 import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
@@ -26,6 +27,8 @@ class PanWearApplication : Application(), Configuration.Provider, ImageLoaderFac
     @Inject lateinit var imageLoader: dagger.Lazy<ImageLoader>
     // 仅用于「移除体验模式后的一次性演示缓存清理」，懒加载不拖慢冷启动。
     @Inject lateinit var fileIndexDao: dagger.Lazy<FileIndexDao>
+    // 诊断日志 12 小时自动清理（懒加载，仅几次文件 stat，开销可忽略）。
+    @Inject lateinit var logCleaner: dagger.Lazy<com.panwear.watch.util.LogCleaner>
 
     override val workManagerConfiguration: Configuration
         // 注意：setMaxSchedulerLimit 不能低于 20（WorkManager 硬性要求），否则 cancel 任务时直接抛
@@ -38,9 +41,33 @@ class PanWearApplication : Application(), Configuration.Provider, ImageLoaderFac
 
     override fun onCreate() {
         super.onCreate()
+        // 关键：Shizuku 用 app_process 以 shell 身份拉起 user service（文件浏览进程）时，
+        // 系统也会反射实例化本 Application 并调用 onCreate。那个进程无正常 Android 运行环境
+        // （Hilt 依赖图、Room、NotificationManager 均不可用），若继续执行下面的初始化会直接
+        // 崩溃，导致 user service 进程秒退 → 客户端 onServiceConnected 永远不回调（bound 恒为 false）。
+        // 因此 user service 进程只做最小初始化，立刻返回；文件服务本身不依赖这些。
+        if (isShizukuServiceProcess()) return
+
+        // Sui（Magisk 模块版 Shizuku）兼容：Sui 环境下必须先 init 才能把 Sui binder 接入
+        // Shizuku API，否则会出现「授权管理里已勾选、应用内却始终显示未授权」。
+        // 非 Sui 环境返回 false，无副作用。
+        runCatching { rikka.sui.Sui.init(BuildConfig.APPLICATION_ID) }
         installCrashReporter()
+        logCleaner.get().cleanExpired()
         purgeLegacyDemoCacheOnce()
     }
+
+    /**
+     * 是否运行在 Shizuku user service 进程。
+     * 该进程由 app_process 以 shell(uid 2000)/root(uid 0) 身份启动，进程名带 :panwear_fs 后缀。
+     * 主进程名恒等于包名，绝不会误判；UID 判断仅在"进程名明确非本应用"时作为兜底。
+     */
+    private fun isShizukuServiceProcess(): Boolean = runCatching {
+        val name = Application.getProcessName().orEmpty()
+        val uid = Process.myUid()
+        name.contains(":panwear_fs") ||
+            (name.isNotBlank() && name != BuildConfig.APPLICATION_ID && (uid == 2000 || uid == 0))
+    }.getOrDefault(false)
 
     /**
      * 体验模式（内置演示文件）已移除。旧版本曾把演示文件写入 Room 的 file_index 浏览缓存，

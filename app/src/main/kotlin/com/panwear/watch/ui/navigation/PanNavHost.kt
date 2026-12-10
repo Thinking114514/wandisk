@@ -5,32 +5,48 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import androidx.wear.compose.navigation.SwipeDismissableNavHost
+import androidx.wear.compose.navigation.composable
 import com.panwear.watch.data.model.PanCategory
 import com.panwear.watch.data.model.PanItem
+import com.panwear.watch.ui.screens.AboutScreen
 import com.panwear.watch.ui.screens.BrowseScreen
 import com.panwear.watch.ui.screens.CapacityScreen
 import com.panwear.watch.ui.screens.FavoritesScreen
+import com.panwear.watch.ui.screens.FileManagerScreen
 import com.panwear.watch.ui.screens.HomeScreen
+import com.panwear.watch.ui.screens.LocalFilesScreen
 import com.panwear.watch.ui.screens.LoginScreen
 import com.panwear.watch.ui.screens.PreviewScreen
 import com.panwear.watch.ui.screens.RecentsScreen
 import com.panwear.watch.ui.screens.SearchScreen
+import com.panwear.watch.ui.screens.ShareManageScreen
+import com.panwear.watch.ui.screens.ShareOpenScreen
 import com.panwear.watch.ui.screens.SettingsScreen
 import com.panwear.watch.ui.screens.TransfersScreen
 import com.panwear.watch.ui.screens.TrashScreen
 import com.panwear.watch.ui.login.WatchWebLoginActivity
+import com.panwear.watch.ui.components.RoundToast
 
 @Composable
 fun PanNavHost(navController: NavHostController) {
-    NavHost(navController = navController, startDestination = Routes.LOGIN) {
+    // Wear OS 标准返回动画：左边缘右滑页面沿圆弧跟手划走；系统返回键支持预测性滑走过渡
+    SwipeDismissableNavHost(navController = navController, startDestination = Routes.LOGIN) {
         composable(Routes.LOGIN) {
             val ctx = navController.context
             LoginScreen(
                 onBack = { navController.navigate(Routes.HOME) { popUpTo(Routes.LOGIN) { inclusive = true } } },
-                onWebLogin = { ctx.startActivity(Intent(ctx, WatchWebLoginActivity::class.java)) },
+                onWebLogin = {
+                    // 多数 Wear 固件没有系统 WebView：先探测，避免跳进一个只能「返回」的死页面。
+                    val hasWebView = runCatching { android.webkit.WebView.getCurrentWebViewPackage() }
+                        .getOrNull() != null
+                    if (hasWebView) {
+                        ctx.startActivity(Intent(ctx, WatchWebLoginActivity::class.java))
+                    } else {
+                        RoundToast.show("本机缺少 WebView，请用「粘贴 BDUSS」登录")
+                    }
+                },
             )
         }
         composable(Routes.HOME) {
@@ -38,9 +54,13 @@ fun PanNavHost(navController: NavHostController) {
                 onBrowse = { navController.navigate(Routes.browse(it)) },
                 onSearch = { navController.navigate(Routes.SEARCH) },
                 onTransfers = { navController.navigate(Routes.TRANSFERS) },
+                onLocalFiles = { navController.navigate(Routes.LOCAL_FILES) },
+                onFileManager = { navController.navigate(Routes.FILE_MANAGER) },
                 onFavorites = { navController.navigate(Routes.FAVORITES) },
                 onRecents = { navController.navigate(Routes.RECENTS) },
                 onTrash = { navController.navigate(Routes.TRASH) },
+                onShareManage = { navController.navigate(Routes.SHARE_MANAGE) },
+                onShareOpen = { navController.navigate(Routes.SHARE_OPEN) },
                 onCapacity = { navController.navigate(Routes.CAPACITY) },
                 onSettings = { navController.navigate(Routes.SETTINGS) },
                 onLogin = { navController.navigate(Routes.LOGIN) },
@@ -57,6 +77,7 @@ fun PanNavHost(navController: NavHostController) {
                 onOpenDir = { navController.navigate(Routes.browse(it)) },
                 onPreview = { navController.navigate(Routes.preview(it.fsId, it.name, it.path, it.isDir, it.category.name, it.size)) },
                 onSearch = { navController.navigate(Routes.SEARCH) },
+                onDownloaded = { navController.navigate(Routes.TRANSFERS) },
             )
         }
         composable(
@@ -80,7 +101,11 @@ fun PanNavHost(navController: NavHostController) {
                 modifiedAt = 0L,
                 category = runCatching { PanCategory.valueOf(a?.getString("cat").orEmpty()) }.getOrDefault(PanCategory.OTHER),
             )
-            PreviewScreen(item = item, onBack = { navController.popBackStack() })
+            PreviewScreen(
+                item = item,
+                onBack = { navController.popBackStack() },
+                onDownloaded = { navController.navigate(Routes.TRANSFERS) },
+            )
         }
         composable(Routes.SEARCH) {
             SearchScreen(
@@ -88,7 +113,31 @@ fun PanNavHost(navController: NavHostController) {
                 onOpenItem = { navController.navigate(Routes.preview(it.fsId, it.name, it.path, it.isDir, it.category.name, it.size)) },
             )
         }
-        composable(Routes.TRANSFERS) { TransfersScreen(onBack = { navController.popBackStack() }) }
+        composable(Routes.TRANSFERS) {
+            TransfersScreen(
+                onBack = { navController.popBackStack() },
+                onUpload = { navController.navigate(Routes.FILE_MANAGER) },
+            )
+        }
+        composable(Routes.LOCAL_FILES) {
+            LocalFilesScreen(
+                onBack = { navController.popBackStack() },
+                onUploaded = { navController.navigate(Routes.TRANSFERS) },
+                onPickUpload = { navController.navigate(Routes.FILE_MANAGER) },
+            )
+        }
+        composable(Routes.FILE_MANAGER) {
+            FileManagerScreen(
+                onBack = { navController.popBackStack() },
+                onUploaded = { navController.navigate(Routes.TRANSFERS) },
+            )
+        }
+        composable(Routes.SHARE_MANAGE) {
+            ShareManageScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.SHARE_OPEN) {
+            ShareOpenScreen(onBack = { navController.popBackStack() })
+        }
         composable(Routes.TRASH) { TrashScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.FAVORITES) {
             FavoritesScreen(
@@ -103,8 +152,13 @@ fun PanNavHost(navController: NavHostController) {
             )
         }
         composable(Routes.SETTINGS) {
-            SettingsScreen(onBack = { navController.popBackStack() }, onLogin = { navController.navigate(Routes.LOGIN) })
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onLogin = { navController.navigate(Routes.LOGIN) },
+                onAbout = { navController.navigate(Routes.ABOUT) },
+            )
         }
+        composable(Routes.ABOUT) { AboutScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.CAPACITY) { CapacityScreen(onBack = { navController.popBackStack() }) }
     }
 }

@@ -20,9 +20,8 @@ class TransferScheduler @Inject constructor(
     private val dao: TransferDao,
 ) {
     suspend fun enqueueDownload(remotePath: String, name: String, destDir: String, totalBytes: Long, fsId: Long): Long {
-        val base = destDir.ifBlank {
-            context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)?.absolutePath ?: context.filesDir.absolutePath
-        }
+        // 与本地文件浏览页共用同一套目录解析；destDir 为空时用应用专属下载目录。
+        val base = DownloadPaths.root(context, destDir)
         val localPath = java.io.File(base, name).absolutePath
         val id = dao.insert(
             TransferEntity(

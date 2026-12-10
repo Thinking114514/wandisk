@@ -2,6 +2,22 @@ package com.panwear.watch.data.model
 
 enum class PanCategory { FOLDER, IMAGE, VIDEO, AUDIO, DOCUMENT, ARCHIVE, OTHER }
 
+/** 压缩包内的一条文件条目（来自 /api/zipfile/list）。 */
+data class ArchiveEntry(
+    val name: String,
+    val subpath: String,
+    val isDir: Boolean,
+    val size: Long,
+)
+
+/** 云端解压任务状态。 */
+data class UnzipTask(
+    val taskId: Long,
+    val status: String, // pending / running / success / failed
+    val progress: Int = 0,
+    val error: String? = null,
+)
+
 data class PanItem(
     val fsId: Long,
     val name: String,
@@ -34,6 +50,7 @@ enum class VipLevel { NORMAL, VIP, SVIP, UNKNOWN }
 
 data class AccountInfo(
     val displayName: String? = null,
+    val avatarUrl: String? = null,
     val vipLevel: VipLevel = VipLevel.UNKNOWN,
 )
 
@@ -43,6 +60,24 @@ data class ShareInfo(
     val periodDays: Int,
     val shareId: String? = null,
 )
+
+/** 我的分享列表条目（管理分享页）。 */
+data class ShareRecord(
+    val shareId: Long,
+    /** 分享的文件路径（typicalPath）。 */
+    val path: String,
+    /** 完整分享链接（不含提取码）。 */
+    val link: String,
+    /** 提取码（接口按需返回，可能为 null）。 */
+    val pwd: String? = null,
+    /** 过期时间戳（秒），0 表示永久。 */
+    val expiredTime: Long = 0,
+    /** 浏览次数。 */
+    val viewCount: Int = 0,
+) {
+    val isExpired: Boolean get() = expiredTime in 1..System.currentTimeMillis() / 1000
+    val fileName: String get() = path.trimEnd('/').substringAfterLast('/').ifBlank { path }
+}
 
 sealed interface AuthSession {
     data object Anonymous : AuthSession

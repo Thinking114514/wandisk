@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- getExternalFilesDir(DIRECTORY_DOWNLOADS) = <external-files>/Download -->
+    <external-files-path name="downloads" path="Download/" />
+    <!-- 兜底：应用私有 filesDir 全量（自定义下载目录若在此可分享） -->
+    <files-path name="internal" path="." />
+</paths>

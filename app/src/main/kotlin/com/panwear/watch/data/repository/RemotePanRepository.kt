@@ -25,11 +25,21 @@ class RemotePanRepository @Inject constructor(
     override suspend fun recycleList(page: Int, limit: Int) = withCookie { api.recycleList(page, limit) }
     override suspend fun restore(paths: List<String>) = withCookie { api.restore(paths) }
     override suspend fun purge(paths: List<String>) = withCookie { api.purge(paths) }
-    override suspend fun createShare(paths: List<String>, password: String?, periodDays: Int) = withCookie { api.createShare(paths, password, periodDays) }
-    override suspend fun cancelShare(shareId: String) = withCookie { api.cancelShare(shareId) }
-    override suspend fun resolveDownload(fsId: Long) = withCookie { api.resolveDownload(fsId) }
+    override suspend fun createShare(fsIds: List<Long>, password: String?, periodDays: Int) = withCookie { api.createShare(fsIds, password, periodDays) }
+    override suspend fun cancelShares(shareIds: List<Long>) = withCookie { api.cancelShares(shareIds) }
+    override suspend fun listShares(page: Int) = withCookie { api.listShares(page) }
+    override suspend fun shareSurlInfo(shareId: Long) = withCookie { api.shareSurlInfo(shareId) }
+    override suspend fun resolveDownload(path: String) = withCookie { api.resolveDownload(path) }
     override suspend fun previewText(item: com.panwear.watch.data.model.PanItem, maxBytes: Long) =
-        api.previewText(resolveDownload(item.fsId), maxBytes)
+        api.previewText(resolveDownload(item.path), maxBytes)
+
+    override suspend fun previewImageBytes(item: com.panwear.watch.data.model.PanItem, maxBytes: Long) =
+        api.previewImageBytes(resolveDownload(item.path), maxBytes)
+    override suspend fun archiveList(path: String, subpath: String) = withCookie { api.archiveList(path, subpath) }
+    override suspend fun unzip(path: String, topath: String) = withCookie { api.unzip(path, topath) }
+    override suspend fun unzipTaskStatus(taskId: Long) = withCookie { api.unzipTaskStatus(taskId) }
+    override suspend fun previewDocBytes(item: com.panwear.watch.data.model.PanItem, maxBytes: Long) =
+        api.previewDocBytes(resolveDownload(item.path), maxBytes)
 
     override suspend fun loginWithCookies(bduss: String, stoken: String?) {
         // 真 BDUSS 是一长串字母数字（约 200+ 字符）。过短/含空白说明粘贴内容不对，

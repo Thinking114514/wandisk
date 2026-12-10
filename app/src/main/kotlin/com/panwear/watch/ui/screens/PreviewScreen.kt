@@ -1,22 +1,37 @@
 package com.panwear.watch.ui.screens
 
+import com.panwear.watch.R
+
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -24,7 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
+import com.panwear.watch.ui.theme.PanScreenScaffold
 import androidx.wear.compose.material3.Text
 import coil.compose.AsyncImage
 import com.panwear.watch.data.model.PanCategory
@@ -32,10 +47,17 @@ import com.panwear.watch.data.model.PanItem
 import com.panwear.watch.ui.components.ErrorState
 import com.panwear.watch.ui.components.LoadingState
 import com.panwear.watch.ui.components.PanChip
+import com.panwear.watch.ui.components.RoundToast
+import com.panwear.watch.ui.components.DirectoryPickerDialog
+import com.panwear.watch.ui.components.Win11FileIcon
+import com.panwear.watch.ui.components.JellyButton as Button
+import androidx.compose.foundation.Image
+import com.panwear.watch.util.categoryFor
 import com.panwear.watch.ui.theme.Coral
 import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.PreviewViewModel
+import com.panwear.watch.ui.viewmodel.PreviewUiState
 import com.panwear.watch.util.formatBytes
 import com.panwear.watch.util.isPreviewableText
 
@@ -43,12 +65,28 @@ import com.panwear.watch.util.isPreviewableText
 fun PreviewScreen(
     item: PanItem,
     onBack: () -> Unit,
+    onDownloaded: () -> Unit = {},
     vm: PreviewViewModel = hiltViewModel(),
 ) {
     val listState = rememberScalingLazyListState()
-    LaunchedEffect(item) { if (isPreviewableText(item)) vm.loadText(item) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    var showUnzipPicker by remember { mutableStateOf(false) }
 
-    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
+    // 收集操作反馈（解压提交/完成/失败）。
+    LaunchedEffect(Unit) {
+        vm.messages.collect { msg -> RoundToast.show(msg) }
+    }
+
+    LaunchedEffect(item) {
+        when {
+            item.category == PanCategory.ARCHIVE -> vm.loadArchive(item)
+            isPreviewableText(item) -> vm.loadText(item)
+            item.category == PanCategory.IMAGE -> vm.loadImage(item)
+            item.category == PanCategory.DOCUMENT -> vm.loadDocument(item)
+        }
+    }
+
+    PanScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -56,27 +94,228 @@ fun PreviewScreen(
                     Text(formatBytes(item.size), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
             }
-            when (item.category) {
-                PanCategory.IMAGE -> item { ImagePreview(item) }
-                PanCategory.VIDEO -> item { UnsupportedPane("视频", "手表端暂不支持在线播放，可下载后用本地播放器打开", onDownload = { vm.download(item) }) }
-                else -> {
-                    if (isPreviewableText(item)) item { TextPreview(vm) }
-                    else item { UnsupportedPane("文档 / PDF", "可在手表上下载原文件查看", onDownload = { vm.download(item) }) }
+            when {
+                item.category == PanCategory.ARCHIVE -> {
+                    // 头部：操作按钮 + 解压状态 + 目录返回。
+                    item {
+                        ArchiveHeader(
+                            state,
+                            onUnzip = { showUnzipPicker = true },
+                            onDownload = { vm.download(item); onDownloaded() },
+                            onNavigateUp = { vm.navigateArchiveUp() },
+                        )
+                    }
+                    // 条目：与浏览列表同款独立卡片，逐条可滚动；文件夹可点进入。
+                    val entries = state.archiveEntries.orEmpty().take(30)
+                    items(entries.size, key = { entries[it].subpath + entries[it].name }) { i ->
+                        ArchiveEntryCard(
+                            entries[i],
+                            onOpen = { vm.enterArchiveDir(entries[i]) },
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        )
+                    }
+                    if (state.archiveEntries.orEmpty().size > 30) {
+                        item { Text("…还有 ${state.archiveEntries.orEmpty().size - 30} 项", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(horizontal = 12.dp)) }
+                    }
+                    if (state.isLoading) item { LoadingState("正在读取压缩包内容…") }
+                    if (state.error != null && state.archiveEntries == null) item { ErrorState(state.error?.message ?: "读取失败", onRetry = null) }
+                    if (!state.isLoading && state.error == null && state.archiveEntries.orEmpty().isEmpty()) {
+                        item { Text("压缩包内没有可列出的文件，或该格式不支持在线浏览", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(horizontal = 12.dp)) }
+                    }
                 }
+                item.category == PanCategory.DOCUMENT && !isPreviewableText(item) -> item {
+                    DocumentPreview(state, onPage = { vm.setDocPage(it) }, onDownload = { vm.download(item); onDownloaded() })
+                }
+                item.category == PanCategory.IMAGE -> item { ImagePreview(state) }
+                item.category == PanCategory.VIDEO -> item {
+                    UnsupportedPane("视频", "手表端暂不支持在线播放，可下载后用本地播放器打开", onDownload = { vm.download(item); onDownloaded() })
+                }
+                isPreviewableText(item) -> item { TextPreview(state) }
+                else -> item {
+                    UnsupportedPane("文件", "此格式暂不支持在线预览，可下载到手表查看", onDownload = { vm.download(item); onDownloaded() })
+                }
+            }
+        }
+    }
+
+    if (showUnzipPicker) {
+        DirectoryPickerDialog(
+            startPath = item.path.substringBeforeLast('/').ifBlank { "/" },
+            mode = "解压",
+            onDismiss = { showUnzipPicker = false },
+            onPick = { dest ->
+                showUnzipPicker = false
+                vm.unzip(item, dest)
+            },
+        )
+    }
+}
+
+/** 压缩包头部：操作按钮（下载为纯图标）+ 目录返回 + 解压状态 + 条目数。 */
+@Composable
+private fun ArchiveHeader(
+    state: PreviewUiState,
+    onUnzip: () -> Unit,
+    onDownload: () -> Unit,
+    onNavigateUp: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // 非根目录时，左侧显示"返回上级"圆形图标按钮。
+            if (state.archiveStack.size > 1) {
+                Button(
+                    onClick = onNavigateUp,
+                    modifier = Modifier.size(48.dp),
+                    shape = CircleShape,
+                    containerColor = com.panwear.watch.ui.theme.SurfaceHigh,
+                    contentColor = Lime,
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    // 关键：RowScope 里用 Box 撑满并居中，避免单个图标贴左上导致"错位"。
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_win11_back),
+                            contentDescription = "返回上级",
+                            colorFilter = ColorFilter.tint(Lime),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+            PanChip("解压到网盘", iconRes = R.drawable.ic_win11_newfolder, selected = true, onClick = onUnzip)
+            // 下载改成纯图标圆形按钮：无文字，按下有果冻反馈，配色与未选中 chip 一致。
+            Button(
+                onClick = onDownload,
+                modifier = Modifier.size(48.dp),
+                shape = CircleShape,
+                containerColor = com.panwear.watch.ui.theme.SurfaceHigh,
+                contentColor = TextMuted,
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                // 关键：RowScope 里用 Box 撑满并居中，图标不再偏左上。
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_win11_download),
+                        contentDescription = "下载",
+                        colorFilter = ColorFilter.tint(TextMuted),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+        // 当前目录名（非根目录时显示），让用户知道自己在哪一层。
+        if (state.archiveStack.size > 1) {
+            val cur = state.archiveSubpath.trim('/').substringAfterLast('/')
+            Spacer(Modifier.height(4.dp))
+            Text("当前：$cur", style = MaterialTheme.typography.labelMedium, color = Lime, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        state.unzipTask?.let { task ->
+            Spacer(Modifier.height(6.dp))
+            // 百度 taskquery 不返回真实百分比；无有效进度时显示「请稍候」，避免出现误导性的 0%。
+            val label = when (task.status.lowercase()) {
+                "pending" -> "解压任务排队中…"
+                "running" -> if (task.progress > 0) "云端解压中… ${task.progress}%" else "云端解压中，请稍候…"
+                "success" -> "解压完成"
+                "failed" -> "解压失败${if (task.error != null) "：${task.error}" else ""}"
+                else -> "解压任务处理中…"
+            }
+            Text(label, style = MaterialTheme.typography.bodySmall, color = if (task.status.equals("failed", true)) Coral else Lime)
+        }
+        val count = state.archiveEntries.orEmpty().size
+        if (count > 0) {
+            Spacer(Modifier.height(8.dp))
+            Text("包含 $count 项：", style = MaterialTheme.typography.labelMedium, color = Lime)
+        }
+    }
+}
+
+/** 压缩包内单个条目：与浏览列表 PanListItem 同款卡片（文件图标 + 名称 + 大小/文件夹），文件夹可点进入。 */
+@Composable
+private fun ArchiveEntryCard(
+    entry: com.panwear.watch.data.model.ArchiveEntry,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val name = entry.name.ifBlank { entry.subpath.trimEnd('/').substringAfterLast('/') }.ifBlank { "(未命名)" }
+    val category = categoryFor(name, entry.isDir)
+    Card(
+        modifier = modifier.fillMaxWidth().clickable(enabled = entry.isDir) { onOpen() },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Win11FileIcon(category, name = name)
+            Spacer(Modifier.size(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
+                val sub = if (entry.isDir) "文件夹 · 点击打开" else if (entry.size > 0) formatBytes(entry.size) else "文件"
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = if (entry.isDir) Lime else TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            // 文件夹右侧显示可进入的箭头。
+            if (entry.isDir) {
+                Spacer(Modifier.size(6.dp))
+                Image(
+                    painter = painterResource(R.drawable.ic_win11_chevron),
+                    contentDescription = "打开",
+                    colorFilter = ColorFilter.tint(Lime),
+                    modifier = Modifier.size(16.dp),
+                )
             }
         }
     }
 }
 
+/** 文档：PDF 本地渲染成图片后翻页；Office 等本地不可渲染的格式引导下载。 */
 @Composable
-private fun ImagePreview(item: PanItem) {
-    val urls = listOfNotNull(item.thumbUrl ?: "https://picsum.photos/seed/${item.fsId}/480/480")
-    val pagerState = rememberPagerState(pageCount = { urls.size })
+private fun DocumentPreview(
+    state: PreviewUiState,
+    onPage: (Int) -> Unit,
+    onDownload: () -> Unit,
+) {
+    when {
+        state.isLoading -> LoadingState("正在加载文档…")
+        state.error != null && state.docPages == null -> ErrorState(state.error?.message ?: "加载失败", onRetry = null)
+        state.docUnsupported -> {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Text("在线预览暂不可用", style = MaterialTheme.typography.titleMedium, color = Coral)
+                Text("该格式手表无法在线排版，请下载后用支持该格式的应用查看。PDF 可在此直接翻页预览。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) { Text("下载到手表") }
+            }
+        }
+        !state.docPages.isNullOrEmpty() -> {
+            val pages = state.docPages
+            val idx = state.docPageIndex.coerceIn(0, pages.lastIndex)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                AsyncImage(
+                    model = pages[idx],
+                    contentDescription = "文档第 ${idx + 1} 页",
+                    modifier = Modifier.fillMaxWidth().height(180.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text("第 ${idx + 1} / ${pages.size} 页", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onPage(idx - 1) }, enabled = idx > 0) { Text("上一页") }
+                    Button(onClick = { onPage(idx + 1) }, enabled = idx < pages.lastIndex) { Text("下一页") }
+                }
+            }
+        }
+        else -> Text("无预览数据", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+    }
+}
+
+@Composable
+private fun ImagePreview(state: PreviewUiState) {
     var scale by remember { mutableFloatStateOf(1f) }
-    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->
-        AsyncImage(
-            model = urls[page],
-            contentDescription = item.name,
+    when {
+        state.isLoading -> LoadingState("正在加载原图…")
+        state.error != null -> ErrorState(state.error?.message ?: "图片加载失败", onRetry = null)
+        state.imageBytes != null -> AsyncImage(
+            model = state.imageBytes,
+            contentDescription = "网盘图片预览",
             modifier = Modifier
                 .fillMaxWidth()
                 .height(160.dp)
@@ -85,12 +324,12 @@ private fun ImagePreview(item: PanItem) {
                     detectTransformGestures { _, _, zoom, _ -> scale = (scale * zoom).coerceIn(1f, 4f) }
                 },
         )
+        else -> Text("无预览数据", style = MaterialTheme.typography.bodySmall, color = TextMuted)
     }
 }
 
 @Composable
-private fun TextPreview(vm: PreviewViewModel) {
-    val state by vm.state.collectAsStateWithLifecycle()
+private fun TextPreview(state: PreviewUiState) {
     when {
         state.isLoading -> LoadingState("读取文本…")
         state.error != null -> ErrorState((state.error?.message ?: "出错了"), onRetry = null)
@@ -118,7 +357,7 @@ private fun UnsupportedPane(kind: String, hint: String, onDownload: () -> Unit) 
         Text("$kind 无法在此查看", style = MaterialTheme.typography.titleMedium, color = Coral)
         Text(hint, style = MaterialTheme.typography.bodySmall, color = TextMuted)
         Spacer(Modifier.height(8.dp))
-        PanChip("下载到手表", selected = true, onClick = onDownload)
+        PanChip("下载到手表", iconRes = R.drawable.ic_win11_download, selected = true, onClick = onDownload)
     }
 }
 

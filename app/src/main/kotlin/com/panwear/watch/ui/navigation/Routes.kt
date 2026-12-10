@@ -9,10 +9,15 @@ object Routes {
     const val PREVIEW = "preview/{fsId}?name={name}&path={path}&dir={dir}&cat={cat}&size={size}"
     const val SEARCH = "search"
     const val TRANSFERS = "transfers"
+    const val LOCAL_FILES = "local_files"
+    const val FILE_MANAGER = "file_manager"
     const val TRASH = "trash"
+    const val SHARE_MANAGE = "share_manage"
+    const val SHARE_OPEN = "share_open"
     const val FAVORITES = "favorites"
     const val RECENTS = "recents"
     const val SETTINGS = "settings"
+    const val ABOUT = "about"
     const val CAPACITY = "capacity"
 
     fun browse(path: String) = "browse/" + Uri.encode(path)

@@ -1,5 +1,11 @@
 package com.panwear.watch.ui.screens
 
+import com.panwear.watch.R
+
+import com.panwear.watch.ui.components.RoundToast
+import com.panwear.watch.ui.components.iosPress
+import com.panwear.watch.ui.components.RoundToastCard
+
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,6 +13,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,20 +24,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material3.Button
+import com.panwear.watch.ui.components.JellyButton as Button
 import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.Button
+import com.panwear.watch.ui.components.JellyButton as Button
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
+import com.panwear.watch.ui.theme.PanScreenScaffold
 import androidx.wear.compose.material3.Text
+import coil.imageLoader
+import coil.request.ImageRequest
+import com.panwear.watch.data.model.PanCategory
 import com.panwear.watch.data.model.PanItem
+import com.panwear.watch.ui.components.DirectoryPickerDialog
 import com.panwear.watch.ui.components.ErrorState
 import com.panwear.watch.ui.components.LoadingState
 import com.panwear.watch.ui.components.OptionsMenu
@@ -55,6 +71,7 @@ fun BrowseScreen(
     onOpenDir: (String) -> Unit,
     onPreview: (PanItem) -> Unit,
     onSearch: () -> Unit = {},
+    onDownloaded: () -> Unit = {},
     vm: BrowseViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -63,21 +80,42 @@ fun BrowseScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var actionTarget by remember { mutableStateOf<PanItem?>(null) }
     var showShare by remember { mutableStateOf(false) }
+    // 分享成功后的结果（完整链接，含 ?pwd=）：非空时弹结果弹窗展示链接+提取码。
+    var shareResult by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    // 收集操作反馈：创建/删除/重命名/移动/复制/分享的结果。
+    // 此前 BrowseScreen 从未收集 messages，所有提示（包括分享链接）都发射到虚空，用户看不到任何结果。
+    LaunchedEffect(Unit) {
+        vm.messages.collect { msg ->
+            if (msg.startsWith("分享成功：")) {
+                shareResult = msg.removePrefix("分享成功：")
+            } else {
+                RoundToast.show(msg)
+            }
+        }
+    }
+    // 移动/复制的目标目录选择器：null=未打开，"移动"/"复制"=当前模式。
+    var pickerMode by remember { mutableStateOf<String?>(null) }
     val newFolderInput = rememberRemoteInputLauncher("新文件夹名") { vm.createFolder(it) }
     val renameInput = rememberRemoteInputLauncher("新名称") { newName ->
         state.items.firstOrNull { it.fsId in state.selection }?.let { vm.rename(it, newName) }
-    }
-    val destInput = rememberRemoteInputLauncher("移动目标路径") { dest ->
-        if (state.selection.isNotEmpty()) vm.moveSelected(dest)
-    }
-    val copyInput = rememberRemoteInputLauncher("复制目标路径") { dest ->
-        if (state.selection.isNotEmpty()) vm.copySelected(dest)
     }
 
     // 无条件触发首次加载：幂等由 ViewModel 的 loadedPath 守卫负责。
     // 旧写法依赖 state.path != path，而初始 state.path="/" 与从主页进入的 path="/" 相等，
     // 导致首次根本不加载、直接显示「此目录为空」（必须手动点刷新才有内容）。
     LaunchedEffect(path) { vm.open(path) }
+
+    // 缩略图预取：列表数据就绪后，提前把前几项图片的缩略图加载进 Coil 内存/磁盘缓存，
+    // 滚动到时秒显、点开预览更快。失败项交给 FileTypeBadge 回退图标，不影响列表。
+    LaunchedEffect(state.items) {
+        val loader = context.imageLoader
+        state.items.take(8)
+            .filter { it.category == PanCategory.IMAGE && !it.thumbUrl.isNullOrBlank() }
+            .forEach { item ->
+                loader.enqueue(ImageRequest.Builder(context).data(item.thumbUrl).build())
+            }
+    }
 
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
@@ -86,7 +124,7 @@ fun BrowseScreen(
             }
     }
 
-    ScreenScaffold(
+    PanScreenScaffold(
         scrollState = listState,
         edgeButton = { EdgeBack(onBack) },
     ) { padding ->
@@ -102,27 +140,27 @@ fun BrowseScreen(
                         // 路径过长时跑马灯滚动显示完整内容。
                         modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                     )
-                    // FlowRow：一行放不下自动换行，修复圆形表盘上药丸互相重叠/越界的问题。
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PanChip("搜索", selected = true, onClick = onSearch)
-                        PanChip("名称", selected = state.sortBy == "name") { vm.setSort("name") }
-                        PanChip("时间", selected = state.sortBy == "time") { vm.setSort("time") }
-                        PanChip("大小", selected = state.sortBy == "size") { vm.setSort("size") }
-                        PanChip("刷新", selected = false, onClick = { vm.refresh() })
+                    // 所有 chip 合并到一个 FlowRow：原来拆成三组，组与组之间没有垂直间距，
+                    // 圆形表盘换行后相邻两组的按钮（如「刷新」和「新建文件夹」）会贴在一起。统一一个列表，间距一致。
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PanChip("搜索", iconRes = R.drawable.ic_win11_search, selected = true, onClick = onSearch)
+                        PanChip("名称", iconRes = R.drawable.ic_win11_sortaz, selected = state.sortBy == "name") { vm.setSort("name") }
+                        PanChip("时间", iconRes = R.drawable.ic_win11_sorttime, selected = state.sortBy == "time") { vm.setSort("time") }
+                        PanChip("大小", iconRes = R.drawable.ic_win11_sortsize, selected = state.sortBy == "size") { vm.setSort("size") }
+                        PanChip("刷新", iconRes = R.drawable.ic_win11_refresh, selected = false) { vm.refresh() }
+                        if (state.multiSelect) {
+                            // 取消/全选已收进「操作」页，这里只留操作入口和新建文件夹，避免顶部拥挤。
+                            PanChip("操作", iconRes = R.drawable.ic_win11_more, selected = true) { showActions = true }
+                            PanChip("新建文件夹", iconRes = R.drawable.ic_win11_newfolder) { newFolderInput() }
+                        } else {
+                            PanChip("新建文件夹", iconRes = R.drawable.ic_win11_newfolder) { newFolderInput() }
+                            if (state.path != "/") PanChip("上级", iconRes = R.drawable.ic_win11_up) { parentPath(state.path)?.let(onOpenDir) }
+                        }
                     }
                     if (state.multiSelect) {
                         Text("已选 ${state.selection.size} 项", style = MaterialTheme.typography.labelMedium, color = Lime)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            PanChip("操作", selected = true) { showActions = true }
-                            PanChip("新建文件夹") { newFolderInput() }
-                            PanChip("取消") { vm.clearSelection() }
-                        }
-                    } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            PanChip("新建文件夹") { newFolderInput() }
-                            if (state.path != "/") PanChip("上级") { parentPath(state.path)?.let(onOpenDir) }
-                        }
                     }
+                    Spacer(Modifier.height(6.dp))
                     PositionIndicator(current = state.start / 100, total = ((state.start + 100) / 100).coerceAtLeast(1))
                 }
             }
@@ -155,7 +193,11 @@ fun BrowseScreen(
                             else if (it.isDir) { vm.enter(it); onOpenDir(it.path) }
                             else { vm.enter(it); onPreview(it) }
                         },
-                        onLongClick = { vm.toggleSelect(it.fsId) },
+                        // 长按选择；已经选中时再长按直接打开操作页（无需再去顶部找「操作」）。
+                        onLongClick = {
+                            if (it.fsId in state.selection) showActions = true
+                            else vm.toggleSelect(it.fsId)
+                        },
                         modifier = Modifier.padding(horizontal = 6.dp),
                     )
                 }
@@ -175,15 +217,20 @@ fun BrowseScreen(
 
     OptionsMenu(
         visible = showActions,
-        title = "批量操作",
+        title = "批量操作（已选 ${state.selection.size} 项）",
         options = listOf(
+            "全选（${state.items.size} 项）" to { vm.selectAll() },
             "删除到回收站" to { showDeleteConfirm = true },
-            "下载" to { state.items.filter { it.fsId in state.selection }.forEach { vm.download(it, "") }; vm.clearSelection() },
+            "下载" to {
+                state.items.filter { it.fsId in state.selection }.forEach { vm.download(it, "") }
+                vm.clearSelection()
+                onDownloaded()
+            },
             "分享" to { showShare = true },
             "重命名" to { renameInput() },
-            "移动" to { destInput() },
-            "复制" to { copyInput() },
-            "取消" to { vm.clearSelection() },
+            "移动" to { pickerMode = "移动" },
+            "复制" to { pickerMode = "复制" },
+            "取消选择" to { vm.clearSelection() },
         ),
         onDismiss = { showActions = false },
     )
@@ -192,11 +239,77 @@ fun BrowseScreen(
         ShareDialog(
             onDismiss = { showShare = false },
             onCreate = { pwd, days ->
-                vm.share(state.items.filter { it.fsId in state.selection }.map { it.path }, pwd, days)
+                vm.share(state.items.filter { it.fsId in state.selection }.map { it.fsId }, pwd, days)
                 vm.clearSelection()
                 showShare = false
             },
         )
+    }
+
+    pickerMode?.let { mode ->
+        DirectoryPickerDialog(
+            startPath = state.path,
+            mode = mode,
+            onDismiss = { pickerMode = null },
+            onPick = { dest ->
+                if (mode == "移动") vm.moveSelected(dest) else vm.copySelected(dest)
+                pickerMode = null
+            },
+        )
+    }
+
+    shareResult?.let { link -> ShareResultDialog(link = link, onDismiss = { shareResult = null }) }
+}
+
+/** 分享结果弹窗：链接、提取码各占一个按钮，按按钮即复制对应内容（表盘上没有输入框，复制即用）。 */
+@Composable
+private fun ShareResultDialog(link: String, onDismiss: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    // full 形如 https://pan.baidu.com/s/1abc?pwd=x7km
+    val pwd = link.substringAfter("pwd=", "").take(4).ifBlank { null }
+    RoundToastCard(onDismiss = onDismiss) {
+        ScalingLazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item { Text("分享成功", style = MaterialTheme.typography.titleMedium, color = Lime) }
+            item {
+                // 按钮文案即链接本体，按下复制完整链接（含 ?pwd=）
+                Button(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(link))
+                        RoundToast.show("已复制链接")
+                    },
+                    modifier = Modifier.fillMaxWidth().iosPress(),
+                ) {
+                    Text(
+                        link,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee(),
+                    )
+                }
+            }
+            if (pwd != null) {
+                item {
+                    // 按下只复制 4 位提取码
+                    Button(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(pwd))
+                            RoundToast.show("已复制提取码 $pwd")
+                        },
+                        modifier = Modifier.fillMaxWidth().iosPress(),
+                    ) { Text("提取码 $pwd", style = MaterialTheme.typography.titleSmall) }
+                }
+            }
+            item {
+                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().iosPress()) { Text("关闭") }
+            }
+        }
     }
 }
 
@@ -207,19 +320,34 @@ private fun ShareDialog(onDismiss: () -> Unit, onCreate: (String?, Int) -> Unit)
     var withPwd by remember { mutableStateOf(false) }
     val pwdInput = rememberRemoteInputLauncher("4位提取码") { pwd -> onCreate(pwd, period) }
     androidx.wear.compose.material3.Dialog(visible = true, onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text("创建分享", style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PanChip("1天", selected = period == 1) { period = 1 }
-                PanChip("7天", selected = period == 7) { period = 7 }
-                PanChip("30天", selected = period == 30) { period = 30 }
-                PanChip("永久", selected = period == 0) { period = 0 }
+        // 圆形表盘上普通 Column 不可滚动，标题和底部「创建分享」按钮会被屏幕上下边缘裁掉、点不到。
+        // 改用 ScalingLazyColumn 支持滚轮；上下留 contentPadding，让首尾项能滚到表盘中央完整显示。
+        ScalingLazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item { Text("创建分享", style = MaterialTheme.typography.titleMedium) }
+            item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PanChip("1天", iconRes = R.drawable.ic_win11_recent, selected = period == 1) { period = 1 }
+                    PanChip("7天", iconRes = R.drawable.ic_win11_recent, selected = period == 7) { period = 7 }
+                    PanChip("30天", iconRes = R.drawable.ic_win11_recent, selected = period == 30) { period = 30 }
+                    PanChip("永久", iconRes = R.drawable.ic_win11_check, selected = period == 0) { period = 0 }
+                }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PanChip("公开", selected = !withPwd) { withPwd = false }
-                PanChip("加密", selected = withPwd) { withPwd = true }
+            item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PanChip("公开", iconRes = R.drawable.ic_win11_globe, selected = !withPwd) { withPwd = false }
+                    PanChip("加密", iconRes = R.drawable.ic_win11_lock, selected = withPwd) { withPwd = true }
+                }
             }
-            Button(onClick = { if (withPwd) pwdInput() else onCreate(null, period) }, modifier = Modifier.fillMaxWidth()) { Text(if (withPwd) "设置提取码并创建" else "创建分享") }
+            item {
+                Button(onClick = { if (withPwd) pwdInput() else onCreate(null, period) }, modifier = Modifier.fillMaxWidth().iosPress()) {
+                    Text(if (withPwd) "设置提取码并创建" else "创建分享")
+                }
+            }
         }
     }
 }

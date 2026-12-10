@@ -13,6 +13,14 @@ import com.panwear.watch.data.model.TransferTask
 import com.panwear.watch.data.model.TransferStatus
 import com.panwear.watch.data.model.TransferType
 import com.panwear.watch.data.model.UiError
+import com.panwear.watch.data.model.ArchiveEntry
+import com.panwear.watch.data.model.UnzipTask
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import com.panwear.watch.data.remote.BaiduErrorMapper
 import com.panwear.watch.data.repository.PanRepository
 import com.panwear.watch.transfer.TransferScheduler
@@ -126,6 +134,10 @@ class BrowseViewModel @Inject constructor(
 
     fun clearSelection() { _state.value = _state.value.copy(selection = emptySet()) }
 
+    fun selectAll() {
+        _state.value = _state.value.copy(selection = _state.value.items.map { it.fsId }.toSet())
+    }
+
     fun setSort(sortBy: String) = viewModelScope.launch {
         settings.setSort(sortBy, "asc")
         _state.value = _state.value.copy(sortBy = sortBy, start = 0)
@@ -155,26 +167,36 @@ class BrowseViewModel @Inject constructor(
 
     fun moveSelected(dest: String) = viewModelScope.launch {
         val items = _state.value.items.filter { it.fsId in _state.value.selection }
-        runCatching { repository.move(items.map { it.path }, normalizeDir(dest)) }
-            .onSuccess { _messages.emit("已移动"); clearSelection(); refresh() }
+        if (items.isEmpty()) { _messages.emit("请先选中文件"); return@launch }
+        val target = normalizeDir(dest)
+        runCatching { repository.move(items.map { it.path }, target) }
+            .onSuccess { _messages.emit("已移动 ${items.size} 项到 $target"); clearSelection(); refresh() }
             .onFailure { _messages.emit(BaiduErrorMapper.toUi(it).message) }
     }
 
     fun copySelected(dest: String) = viewModelScope.launch {
         val items = _state.value.items.filter { it.fsId in _state.value.selection }
-        runCatching { repository.copy(items.map { it.path }, normalizeDir(dest)) }
-            .onSuccess { _messages.emit("已复制"); clearSelection(); refresh() }
+        if (items.isEmpty()) { _messages.emit("请先选中文件"); return@launch }
+        val target = normalizeDir(dest)
+        runCatching { repository.copy(items.map { it.path }, target) }
+            .onSuccess { _messages.emit("已复制 ${items.size} 项到 $target"); clearSelection(); refresh() }
             .onFailure { _messages.emit(BaiduErrorMapper.toUi(it).message) }
     }
 
     fun download(item: PanItem, localDir: String) = viewModelScope.launch {
-        val id = scheduler.enqueueDownload(item.path, item.name, "$localDir/${item.name}", item.size, item.fsId)
+        // localDir 即目标目录（空则用默认下载目录）；enqueueDownload 内部会拼文件名，
+        // 切勿在此再次拼 item.name，否则会得到 ".../文件名/文件名" 的死路径。
+        val id = scheduler.enqueueDownload(item.path, item.name, localDir, item.size, item.fsId)
         _messages.emit("已加入下载队列 #$id")
     }
 
-    fun share(paths: List<String>, password: String?, periodDays: Int) = viewModelScope.launch {
-        runCatching { repository.createShare(paths, password, periodDays) }
-            .onSuccess { _messages.emit("分享链接：${it.link}") }
+    fun share(fsIds: List<Long>, password: String?, periodDays: Int) = viewModelScope.launch {
+        runCatching { repository.createShare(fsIds, password, periodDays) }
+            .onSuccess {
+                // 有提取码时拼到链接后，用户能直接复制完整分享链接。
+                val full = if (it.password.isNullOrBlank()) it.link else "${it.link}?pwd=${it.password}"
+                _messages.emit("分享成功：$full")
+            }
             .onFailure { _messages.emit(BaiduErrorMapper.toUi(it).message) }
     }
 
@@ -188,8 +210,25 @@ class BrowseViewModel @Inject constructor(
 
 data class PreviewUiState(
     val text: String? = null,
+    /** 图片真实字节（走已鉴权下载通道），绝不返回占位图。 */
+    val imageBytes: ByteArray? = null,
     val isLoading: Boolean = false,
     val error: UiError? = null,
+    // 压缩包在线内容
+    val archiveEntries: List<ArchiveEntry>? = null,
+    /** 当前压缩包内目录路径（"/" 为根），用于下钻与面包屑。 */
+    val archiveSubpath: String = "/",
+    /** 压缩包内目录栈：记录从根目录到当前目录的每一级（含根 "/"）。 */
+    val archiveStack: List<String> = listOf("/"),
+    /** 该压缩包在线列表是否支持目录下钻（部分格式/账号不支持）。 */
+    val archiveBrowseSupported: Boolean = true,
+    // 文档分页预览（PDF 用 PdfRenderer 本地渲染成图片）
+    val docPages: List<Bitmap>? = null,
+    val docPageIndex: Int = 0,
+    val docTotalPages: Int = 0,
+    val docUnsupported: Boolean = false,
+    // 云端解压任务
+    val unzipTask: UnzipTask? = null,
 )
 
 @HiltViewModel
@@ -197,6 +236,7 @@ class PreviewViewModel @Inject constructor(
     private val repository: PanRepository,
     private val settings: SettingsRepository,
     private val scheduler: TransferScheduler,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val _state = MutableStateFlow(PreviewUiState())
     val state: StateFlow<PreviewUiState> = _state.asStateFlow()
@@ -208,6 +248,171 @@ class PreviewViewModel @Inject constructor(
         runCatching { repository.previewText(item, 256 * 1024) }
             .onSuccess { _state.value = PreviewUiState(text = it, isLoading = false) }
             .onFailure { _state.value = PreviewUiState(isLoading = false, error = BaiduErrorMapper.toUi(it)) }
+    }
+
+    /** 加载图片真实字节用于预览（上限 6MB，避免手表 OOM）。 */
+    fun loadImage(item: PanItem) = viewModelScope.launch {
+        _state.value = PreviewUiState(isLoading = true)
+        runCatching { repository.previewImageBytes(item, 6L * 1024 * 1024) }
+            .onSuccess { _state.value = PreviewUiState(imageBytes = it, isLoading = false) }
+            .onFailure { _state.value = PreviewUiState(isLoading = false, error = BaiduErrorMapper.toUi(it)) }
+    }
+
+    /** 当前正在浏览的压缩包（供目录下钻/返回复用，避免重复传参）。 */
+    private var archiveItem: PanItem? = null
+
+    /** 列出压缩包根目录（云端，不下载整包）。 */
+    fun loadArchive(item: PanItem) {
+        archiveItem = item
+        loadArchiveDir("/", listOf("/"))
+    }
+
+    /** 进入压缩包内的某个文件夹。 */
+    fun enterArchiveDir(entry: ArchiveEntry) {
+        if (!entry.isDir) return
+        // 优先用解析出的纯文件名 entry.name（可靠），基于当前目录栈累积出完整包内路径。
+        // 不再用 entry.subpath——百度该字段可能是完整网盘路径，直接拿来当下钻 subpath 会错。
+        val seg = entry.name.trim().trim('/')
+        if (seg.isBlank()) return
+        val cur = _state.value.archiveSubpath
+        val nextSub = if (cur == "/") "/$seg/" else "${cur.trimEnd('/')}/$seg/"
+        val stack = _state.value.archiveStack + nextSub
+        loadArchiveDir(nextSub, stack)
+    }
+
+    /** 返回压缩包内上一级目录；已在根目录时无动作。 */
+    fun navigateArchiveUp() {
+        val stack = _state.value.archiveStack
+        if (stack.size <= 1) return
+        val parent = stack[stack.size - 2]
+        loadArchiveDir(parent, stack.dropLast(1))
+    }
+
+    /** 实际发起某子目录的列表请求，保留解压任务状态。 */
+    private fun loadArchiveDir(subpath: String, stack: List<String>) = viewModelScope.launch {
+        val item = archiveItem ?: return@launch
+        _state.value = _state.value.copy(isLoading = true, error = null)
+        runCatching { repository.archiveList(item.path, subpath) }
+            .onSuccess { list ->
+                val atRoot = stack.size <= 1
+                // 子目录列出为空：百度 web 端对部分子路径确实无法在线列出。
+                // 明确引导用户用解压，而不是显示误导性的「压缩包内没有文件」。
+                if (!atRoot && list.isEmpty()) {
+                    _messages.emit("此文件夹云端无法在线列出，请用「解压到网盘」查看")
+                }
+                _state.value = _state.value.copy(
+                    archiveEntries = list,
+                    archiveSubpath = subpath,
+                    archiveStack = stack,
+                    archiveBrowseSupported = true,
+                    isLoading = false,
+                )
+            }
+            .onFailure { e ->
+                // 目录下钻不被支持时（部分格式/接口），保留根目录列表并明确提示，而不是清空成空白。
+                val atRoot = stack.size <= 1
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    archiveBrowseSupported = atRoot,
+                    error = if (atRoot) BaiduErrorMapper.toUi(e) else null,
+                )
+                if (!atRoot) _messages.emit("该目录暂不支持在线浏览，请解压后查看")
+            }
+    }
+
+    /**
+     * 文档在线预览：下载文档字节到临时文件，用 PdfRenderer 逐页渲染成图片。
+     * PDF 本地渲染稳定可靠；Office（doc/docx/xls/xlsx/ppt/pptx）本地无法渲染，
+     * 明确标记 unsupported，UI 引导下载，避免假预览。
+     */
+    fun loadDocument(item: PanItem) = viewModelScope.launch {
+        _state.value = PreviewUiState(isLoading = true)
+        val ext = item.name.substringAfterLast('.', "").lowercase()
+        if (ext != "pdf") {
+            // 非 PDF 的 Office 文档：本地无渲染引擎，诚实提示，不假装在预览。
+            _state.value = PreviewUiState(docUnsupported = true, isLoading = false)
+            return@launch
+        }
+        val tmp = File(context.cacheDir, "preview_doc_${item.fsId}.pdf")
+        try {
+            val bytes = repository.previewDocBytes(item, 40L * 1024 * 1024)
+            tmp.writeBytes(bytes)
+            val pfd = ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY)
+            val renderer = PdfRenderer(pfd)
+            val pages = mutableListOf<Bitmap>()
+            val count = renderer.pageCount.coerceAtMost(60) // 最多渲染 60 页，防 OOM
+            for (i in 0 until count) {
+                val page = renderer.openPage(i)
+                // 表屏预览：宽度按 480px、等比高度，控制单页内存。
+                val scale = 480f / page.width.toFloat()
+                val w = 480
+                val h = (page.height * scale).toInt().coerceIn(1, 900)
+                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+                bmp.eraseColor(android.graphics.Color.WHITE)
+                page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                pages.add(bmp)
+                page.close()
+            }
+            renderer.close()
+            pfd.close()
+            _state.value = PreviewUiState(docPages = pages, docTotalPages = pages.size, isLoading = false)
+        } catch (e: Exception) {
+            _state.value = PreviewUiState(isLoading = false, error = BaiduErrorMapper.toUi(e))
+        } finally {
+            runCatching { if (tmp.exists()) tmp.delete() }
+        }
+    }
+
+    fun setDocPage(index: Int) {
+        val total = _state.value.docTotalPages
+        if (total > 0) _state.value = _state.value.copy(docPageIndex = index.coerceIn(0, total - 1))
+    }
+
+    /** 触发云端解压到指定网盘目录。 */
+    fun unzip(item: PanItem, destDir: String) = viewModelScope.launch {
+        _state.value = _state.value.copy(unzipTask = UnzipTask(0, "pending"), error = null)
+        runCatching { repository.unzip(item.path, destDir) }
+            .onSuccess { id ->
+                _state.value = _state.value.copy(unzipTask = UnzipTask(id, "running"))
+                _messages.emit("已提交解压任务 #$id")
+                pollUnzip(id)
+            }
+            .onFailure {
+                _state.value = _state.value.copy(unzipTask = null, error = BaiduErrorMapper.toUi(it))
+            }
+    }
+
+    private suspend fun pollUnzip(taskId: Long) {
+        var consecutiveFailures = 0
+        // 最多轮询 60 次 × 2s ≈ 2 分钟。
+        // 关键：不能再把查询异常静默吞掉（旧代码 getOrNull() 后直接跳过 → 风控/网络抖动时永远停在「解压中」且无任何完成提示）。
+        // 百度 taskquery 的 success 状态只保留一次查询、大小写也可能不同，这里统一 lowercase 并对异常做容错。
+        repeat(60) {
+            kotlinx.coroutines.delay(2000)
+            val r = runCatching { repository.unzipTaskStatus(taskId) }.getOrNull()
+            if (r == null) {
+                consecutiveFailures++
+                // 连续 6 次查询失败（≈12s），多半是风控或接口不可用：停止无意义轮询，给出明确、不吓人的提示。
+                if (consecutiveFailures >= 6) {
+                    _messages.emit("解压已提交到网盘，请稍后到目标目录查看结果")
+                    return // 非局部返回，直接退出 pollUnzip（repeat 是 inline）
+                }
+                return@repeat
+            }
+            consecutiveFailures = 0
+            _state.value = _state.value.copy(unzipTask = r)
+            when (r.status.lowercase()) {
+                "success" -> {
+                    _messages.emit("解压完成，文件已存入网盘")
+                    return
+                }
+                "failed" -> {
+                    _messages.emit("解压失败：${r.error ?: "请稍后重试"}")
+                    return
+                }
+            }
+        }
+        _messages.emit("解压已提交到网盘，请稍后到目标目录查看结果")
     }
 
     /** 手表本地下载（替代旧「发送到手机」）：走 WorkManager 断点续传队列。 */

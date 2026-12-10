@@ -23,8 +23,8 @@ android {
         applicationId = "com.panwear.watch"
         minSdk = 30
         targetSdk = 35
-        versionCode = 50
-        versionName = "1.5.18"
+        versionCode = 180
+        versionName = "2.0.80"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BAIDU_CLIENT_ID", "\"" + prop("baidu.client.id") + "\"")
         buildConfigField("String", "BAIDU_CLIENT_SECRET", "\"" + prop("baidu.client.secret") + "\"")
@@ -56,6 +56,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        aidl = true // Shizuku UserService 需要 AIDL 接口实现跨进程文件访问
     }
     // 自用分发关闭 release lint（lintVital 曾因三方库崩溃）
     lint {
@@ -89,6 +90,12 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// 单元测试只在 debug 变体执行：ui-test-manifest（提供 createAndroidComposeRule 的宿主
+// ComponentActivity）是 debugImplementation，release 变体跑同一批用例只会因缺宿主而失败。
+tasks.withType<Test>().configureEach {
+    if (name.contains("ReleaseUnitTest")) enabled = false
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -107,6 +114,7 @@ dependencies {
     implementation(libs.compose.material.icons.core)
     implementation(libs.wear.compose.foundation)
     implementation(libs.wear.compose.material3)
+    implementation(libs.wear.compose.navigation)
     // 莫奈取色：dynamicDarkColorScheme 来自 phone 版 material3（仅用取色，不混用组件）
     implementation(libs.compose.material3)
 
@@ -122,6 +130,10 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
     implementation(libs.coil.compose)
+
+    // Shizuku：Wear OS 无「所有文件访问」设置项，用 Shizuku 的 shell/root 身份浏览全盘文件。
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.hilt.work)

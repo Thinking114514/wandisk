@@ -20,6 +20,11 @@ class ApiLog @Inject constructor(@ApplicationContext private val context: Contex
 
     fun append(source: String, detail: String) {
         runCatching {
+            // 12 小时无写入（进程长时间运行不重启）则先清空过期日志。
+            // lastModified 随每次写入刷新，超时即代表这段日志已陈旧。
+            if (file.exists() && System.currentTimeMillis() - file.lastModified() > LogCleaner.MAX_AGE_MS) {
+                file.delete()
+            }
             // 上限 200KB，超限保留最新一半。
             if (file.exists() && file.length() > 200_000L) {
                 file.writeText(file.readText().takeLast(100_000))

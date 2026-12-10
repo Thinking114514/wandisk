@@ -1,5 +1,7 @@
 package com.panwear.watch.ui.screens
 
+import com.panwear.watch.R
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,11 +22,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.Button
+import com.panwear.watch.ui.components.JellyButton as Button
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
+import com.panwear.watch.ui.theme.PanScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.panwear.watch.ui.components.EmptyState
+import com.panwear.watch.ui.components.iosPress
 import com.panwear.watch.ui.components.LoadingState
 import com.panwear.watch.ui.components.PanChip
 import com.panwear.watch.ui.components.PanListItem
@@ -43,12 +46,12 @@ fun TrashScreen(
 
     LaunchedEffect(Unit) { vm.load() }
 
-    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
+    PanScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     Text("回收站", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.weight(1f))
-                    PanChip("刷新") { vm.load() }
+                    PanChip("刷新", iconRes = R.drawable.ic_win11_refresh) { vm.load() }
                 }
             }
             if (state.selection.isNotEmpty()) {
@@ -58,9 +61,9 @@ fun TrashScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        PanChip("恢复已选", selected = true) { vm.restoreSelected() }
-                        PanChip("彻底删除") { confirmPurge = true }
-                        PanChip("取消") { state.selection.forEach { vm.toggleSelect(it) } }
+                        PanChip("恢复已选", iconRes = R.drawable.ic_win11_check, selected = true) { vm.restoreSelected() }
+                        PanChip("彻底删除", iconRes = R.drawable.ic_win11_delete) { confirmPurge = true }
+                        PanChip("取消", iconRes = R.drawable.ic_win11_close) { state.selection.forEach { vm.toggleSelect(it) } }
                     }
                 }
             }
@@ -79,7 +82,7 @@ fun TrashScreen(
         AlertDialog(
             visible = true,
             onDismissRequest = { confirmPurge = false },
-            confirmButton = { Button(onClick = { confirmPurge = false; vm.purgeSelected() }) { Text("彻底删除") } },
+            confirmButton = { Button(onClick = { confirmPurge = false; vm.purgeSelected() }, modifier = Modifier.iosPress()) { Text("彻底删除") } },
             title = { Text("不可恢复") },
             text = { Text("确认彻底删除 ${state.selection.size} 项？") },
         )

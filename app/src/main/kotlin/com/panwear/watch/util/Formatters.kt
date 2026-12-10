@@ -48,27 +48,29 @@ fun relativeTime(epochMillis: Long): String {
 }
 
 fun categoryFor(name: String, isDir: Boolean, remoteCategory: Int = -1): PanCategory {
-    if (isDir || remoteCategory == 6) return PanCategory.FOLDER
+    // 文件夹只认 isDir；百度 category=6 是「其他」（zip/apk 等）而非文件夹，
+    // 早前把 6 当文件夹会让压缩包全显示成黄色文件夹，且遮挡按扩展名的细分图标。
+    if (isDir) return PanCategory.FOLDER
     val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
-    return when {
+    val byName = when {
         ext in setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "svg") -> PanCategory.IMAGE
         ext in setOf("mp4", "mkv", "mov", "avi", "webm", "m4v", "ts") -> PanCategory.VIDEO
         ext in setOf("mp3", "flac", "wav", "aac", "m4a", "ogg", "opus") -> PanCategory.AUDIO
         ext in setOf("txt", "md", "markdown", "json", "xml", "csv", "kt", "java", "py", "log", "html", "css", "js") -> PanCategory.DOCUMENT
         ext in setOf("pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "epub") -> PanCategory.DOCUMENT
-        ext in setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz") -> PanCategory.ARCHIVE
+        ext in setOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz") -> PanCategory.ARCHIVE
         else -> PanCategory.OTHER
     }
-}
-
-fun categoryBadge(item: PanItem): String = when (item.category) {
-    PanCategory.FOLDER -> "DIR"
-    PanCategory.IMAGE -> "IMG"
-    PanCategory.VIDEO -> "VID"
-    PanCategory.AUDIO -> "AUD"
-    PanCategory.DOCUMENT -> if (item.name.endsWith(".md", true)) "MD" else "DOC"
-    PanCategory.ARCHIVE -> "ZIP"
-    PanCategory.OTHER -> "FILE"
+    // 服务端分类仅在文件名判断不出（OTHER）时兜底补全。
+    if (byName != PanCategory.OTHER) return byName
+    return when (remoteCategory) {
+        1 -> PanCategory.VIDEO
+        2 -> PanCategory.AUDIO
+        3 -> PanCategory.IMAGE
+        4 -> PanCategory.DOCUMENT
+        7 -> PanCategory.ARCHIVE
+        else -> PanCategory.OTHER
+    }
 }
 
 fun itemSubtitle(item: PanItem): String = when {

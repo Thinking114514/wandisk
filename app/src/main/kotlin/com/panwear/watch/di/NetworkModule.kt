@@ -42,6 +42,9 @@ object NetworkModule {
                 .header("User-Agent", BaiduConstants.UA_WEB)
             if (host.contains("pan.baidu.com") || host.contains("d.pcs.baidu.com")) {
                 b.header("Referer", BaiduConstants.REFERER_WEB).header("Origin", BaiduConstants.ORIGIN)
+                    // api/filemanager 等网页 ajax 接口要求这些头，缺失时可能被判参数错误。
+                    .header("X-Requested-With", "XMLHttpRequest")
+                    .header("Accept", "application/json, text/plain, */*")
                 tokenStore.cookieHeader()?.let { b.header("Cookie", it) }
             }
             chain.proceed(b.build())

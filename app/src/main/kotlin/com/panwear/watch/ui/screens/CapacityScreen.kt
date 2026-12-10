@@ -22,7 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
+import com.panwear.watch.ui.theme.PanScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.panwear.watch.ui.components.LoadingState
 import com.panwear.watch.ui.theme.Coral
@@ -30,6 +30,9 @@ import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
 import com.panwear.watch.ui.viewmodel.HomeViewModel
 import com.panwear.watch.util.formatBytes
+import com.panwear.watch.ui.components.Win11ErrorIcon
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 
 @Composable
 fun CapacityScreen(
@@ -38,7 +41,7 @@ fun CapacityScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
-    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
+    PanScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 val q = state.quota
@@ -52,7 +55,11 @@ fun CapacityScreen(
                         Text("剩余 ${formatBytes(q.free)}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                         if (q.usedRatio > 0.9f) {
                             Spacer(Modifier.height(8.dp))
-                            Text("⚠ 容量即将耗尽，请清理或续费扩容", style = MaterialTheme.typography.labelMedium, color = Coral)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Win11ErrorIcon(Modifier.size(16.dp), tint = Coral)
+                                Spacer(Modifier.width(4.dp))
+                                Text("容量即将耗尽，请清理或续费扩容", style = MaterialTheme.typography.labelMedium, color = Coral)
+                            }
                         }
                     }
                 }

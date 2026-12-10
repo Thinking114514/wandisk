@@ -76,6 +76,34 @@ data class ShareSetDto(
 @Serializable
 data class ShareCancelDto(val errno: Int = 0)
 
+/** 我的分享列表条目（GET /share/record，字段名以百度实际返回为准）。 */
+@Serializable
+data class ShareRecordDto(
+    @SerialName("shareId") val shareId: Long = 0,
+    @SerialName("fsIds") val fsIds: List<Long> = emptyList(),
+    val typicalPath: String? = null,
+    val shortlink: String? = null,
+    val status: Int = 0,
+    val public: Int = 0,
+    @SerialName("expiredType") val expiredType: Int = 0,
+    @SerialName("expiredTime") val expiredTime: Long = 0,
+    @SerialName("vCnt") val viewCount: Int = 0,
+)
+
+@Serializable
+data class ShareRecordListDto(
+    val errno: Int = 0,
+    val list: List<ShareRecordDto> = emptyList(),
+)
+
+/** 分享详情（GET /share/surlinfoinrecord，可查回提取码）。 */
+@Serializable
+data class ShareSurlDto(
+    val errno: Int = 0,
+    val pwd: String? = null,
+    @SerialName("shorturl") val shortUrl: String? = null,
+)
+
 @Serializable
 data class OpResultDto(val errno: Int = 0)
 

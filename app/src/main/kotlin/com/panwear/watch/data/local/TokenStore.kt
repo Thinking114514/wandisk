@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -50,10 +51,20 @@ class TokenStore @Inject constructor(
     private val _session = MutableStateFlow<AuthSession>(AuthSession.Anonymous)
     val session: StateFlow<AuthSession> = _session.asStateFlow()
 
+    // 加载完成标记：区分「还没从加密存储读完」与「确实未登录」（两者 session 都是 Anonymous）
+    private val _loaded = MutableStateFlow(false)
+
+    /** 挂起等待凭证从加密存储加载完毕后返回当前会话（后台 Worker 等非 UI 场景用）。 */
+    suspend fun awaitSession(): AuthSession {
+        _loaded.first { it }
+        return _session.value
+    }
+
     init {
         ioScope.launch {
             val loaded = runCatching { readSession() }.getOrDefault(AuthSession.Anonymous)
             _session.value = loaded
+            _loaded.value = true
         }
     }
 

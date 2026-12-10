@@ -1,5 +1,7 @@
 package com.panwear.watch.ui.screens
 
+import com.panwear.watch.R
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
+import com.panwear.watch.ui.theme.PanScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.panwear.watch.data.model.PanItem
 import com.panwear.watch.ui.components.EmptyState
@@ -41,15 +43,15 @@ fun SearchScreen(
 
     LaunchedEffect(Unit) { vm.consumePending() }
 
-    ScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
+    PanScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     Text("搜索", style = MaterialTheme.typography.titleLarge, color = Lime)
                     if (state.query.isNotBlank()) Text("“${state.query}”", style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFFA8A8A0), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                        PanChip("键盘输入") { input() }
-                        PanChip("语音输入", selected = true) { input() }
+                        PanChip("键盘输入", iconRes = R.drawable.ic_win11_keyboard) { input() }
+                        PanChip("语音输入", iconRes = R.drawable.ic_win11_mic, selected = true) { input() }
                     }
                     Spacer(Modifier.height(8.dp))
                 }

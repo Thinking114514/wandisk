@@ -1,7 +1,12 @@
 package com.panwear.watch.ui.login
 
+import com.panwear.watch.R
+import com.panwear.watch.ui.components.RoundToast
+
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -15,10 +20,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import com.panwear.watch.data.local.TokenStore
 import dagger.hilt.android.AndroidEntryPoint
@@ -34,9 +40,12 @@ import javax.inject.Inject
  *
  * v1.5.15 起移除 GeckoView 内置引擎：在低内存手表（如 SM-L3150）上加载登录页
  * ~16s 必被系统 LMK 杀死（OOM），且带来 80MB 体积。本页只依赖**系统 WebView**——
- * 固件缺失该组件（WebView 为 null）时直接在页面上说明原因，引导改用
+ * 固件缺失该组件（WebView 为 null）时给出圆屏适配的说明页，引导改用
  * 「粘贴 BDUSS / STOKEN」登录（见手机端「腕盘 · 登录助手」）。
  * 若将来给手表侧载官方 WebView 组件成功，本页无需改动即可恢复网页登录。
+ *
+ * 圆屏约束：本页是原生 View（非 Compose），所有文案必须短且居中，
+ * 异常堆栈只写日志、不上屏——否则会被表盘圆弧裁切，用户看不清。
  *
  * 日志：全生命周期写 filesDir/weblogin_log.txt（设置页可查看）。
  */
@@ -59,18 +68,26 @@ class WatchWebLoginActivity : ComponentActivity() {
         }
     }
 
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private val accent = Color.parseColor("#D7FF3F")
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         log("onCreate savedInstanceState=${savedInstanceState != null}")
 
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
         progressBar = ProgressBar(this).apply { visibility = ViewGroup.GONE }
         statusView = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 12f
-            setPadding(16, 8, 16, 8)
-            text = "正在打开百度手机版登录页…\n登录成功后自动返回腕盘。"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(8), dp(20), dp(6))
+            text = "正在打开百度登录页…"
         }
         root.addView(progressBar, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -78,7 +95,7 @@ class WatchWebLoginActivity : ComponentActivity() {
         root.addView(statusView, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
         ))
-        // 先渲染界面再创建 WebView：即使初始化失败，也能在屏幕上看到原因 + 重试按钮，
+        // 先渲染界面再创建 WebView：即使初始化失败，也能在屏幕上看到原因 + 操作按钮，
         // 而不是黑屏只有一个 Toast。
         setContentView(root)
 
@@ -93,9 +110,9 @@ class WatchWebLoginActivity : ComponentActivity() {
             val e = created.exceptionOrNull()
             log("WebView 创建失败: $e → 本机无浏览器组件，提示改用粘贴登录")
             showFatal(
-                "本机缺少系统 WebView 组件",
-                e,
-                "无法在手表内打开网页登录。\n\n请改用「粘贴 BDUSS / STOKEN」登录：\n手机打开「腕盘 · 登录助手」→ 登录百度 → 复制完整 Cookie → 回登录页粘贴。",
+                title = "无法在手表内网页登录",
+                e = e,
+                guidance = "本机缺少系统 WebView 组件。\n请返回，改用「粘贴 BDUSS / STOKEN」登录。",
             )
             return
         }
@@ -161,7 +178,7 @@ class WatchWebLoginActivity : ComponentActivity() {
                 super.onReceivedHttpError(view, request, errorResponse)
                 log("onReceivedHttpError main=${request.isForMainFrame} status=${errorResponse.statusCode}")
                 if (request.isForMainFrame) {
-                    statusView.text = "登录页返回 HTTP ${errorResponse.statusCode}，请点下方「重试」。"
+                    statusView.text = "登录页返回 HTTP ${errorResponse.statusCode}，点下方「重试」。"
                 }
             }
 
@@ -169,7 +186,7 @@ class WatchWebLoginActivity : ComponentActivity() {
                 log("onRenderProcessGone detail=$detail")
                 // 必须把死亡的 WebView 移出视图树，否则框架绘制死视图会直接崩溃。
                 runCatching { (view.parent as? ViewGroup)?.removeView(view) }
-                showFatal("登录页渲染进程被系统终止", RuntimeException("renderProcessGone"))
+                showFatal("登录页被系统终止", RuntimeException("renderProcessGone"))
                 return true
             }
         }
@@ -227,8 +244,8 @@ class WatchWebLoginActivity : ComponentActivity() {
         runCatching { tokenStore.saveCookie(bduss, stoken) }
             .onSuccess {
                 log("凭证已加密保存，1.5s 后返回")
-                statusView.text = "✅ 登录成功，凭证已加密保存，正在返回…"
-                Toast.makeText(this, "登录成功", Toast.LENGTH_SHORT).show()
+                statusView.text = "登录成功，正在返回…"
+                RoundToast.showOn(root, "登录成功")
                 Handler(Looper.getMainLooper()).postDelayed({ finish() }, 1500)
             }
             .onFailure { e ->
@@ -238,29 +255,94 @@ class WatchWebLoginActivity : ComponentActivity() {
             }
     }
 
+    /**
+     * 失败页：圆表盘上只放「图标 + 短标题 + 两行说明 + 两个按钮」，
+     * 异常详情只写日志；内容超长时整页可上下滚动，且左右留出圆弧安全边距。
+     */
     private fun showFatal(title: String, e: Throwable?, guidance: String? = null) {
         val detail = when {
             e == null -> ""
             else -> "${e.javaClass.simpleName}: ${e.message ?: e.toString()}" +
                 (e.cause?.let { " (caused by ${it.javaClass.simpleName}: ${it.message})" } ?: "")
         }
-        val msg = buildString {
-            append(title)
-            if (detail.isNotBlank()) append("\n").append(detail)
-            if (guidance != null) append("\n\n").append(guidance)
-            else append("\n\n可到「设置 → 关于」查看登录日志定位原因。")
-        }
         log("FATAL: $title / ${detail.ifBlank { guidance ?: "未知错误" }}")
-        statusView.text = msg
-        Toast.makeText(this, title, Toast.LENGTH_LONG).show()
+        RoundToast.showOn(root, title, 3000L)
 
-        val retry = Button(this).apply {
-            text = "重试"
-            setOnClickListener { recreate() }
+        root.removeAllViews()
+        root.gravity = Gravity.CENTER
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
         }
-        root.addView(retry, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { gravity = Gravity.CENTER })
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(30), dp(14), dp(30), dp(14))
+        }
+
+        box.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_win11_globe)
+            setColorFilter(accent)
+        }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+
+        box.addView(TextView(this).apply {
+            text = title
+            setTextColor(accent)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, dp(4))
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+        ))
+
+        box.addView(TextView(this).apply {
+            text = guidance ?: "可到「设置 → 关于」查看登录日志定位原因。"
+            setTextColor(Color.parseColor("#C6C6C6"))
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+        ))
+
+        // 主操作：直接回登录页改用粘贴登录（finish 后由登录页接手）。
+        box.addView(Button(this).apply {
+            text = "返回并粘贴登录"
+            textSize = 11f
+            isAllCaps = false
+            setTextColor(Color.BLACK)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(22).toFloat()
+                setColor(accent)
+            }
+            setOnClickListener { finish() }
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(40),
+        ).apply { topMargin = dp(10) })
+
+        // 次操作：重试一次（例如临时性渲染进程崩溃）。缺 WebView 是固件能力缺失，重试无意义。
+        if (guidance == null) box.addView(Button(this).apply {
+            text = "重试"
+            textSize = 11f
+            isAllCaps = false
+            setTextColor(Color.parseColor("#C6C6C6"))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(22).toFloat()
+                setColor(Color.parseColor("#2A2A2A"))
+            }
+            setOnClickListener { recreate() }
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(38),
+        ).apply { topMargin = dp(6) })
+
+        scroll.addView(box, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+        root.addView(scroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT,
+        ))
     }
 
     private fun String.param(key: String): String? =
