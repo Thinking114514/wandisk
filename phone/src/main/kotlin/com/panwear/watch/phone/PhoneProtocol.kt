@@ -24,6 +24,8 @@ object PhoneProtocol {
     const val EXTRA_BDUSS = "extra_bduss"
     const val EXTRA_STOKEN = "extra_stoken"
     const val EXTRA_FOCUS_SEARCH = "extra_focus_search"
+    /** 登录页收到此标志时先清空 WebView 旧 Cookie，避免旧 BDUSS 被立刻抓到导致「闪一下就返回」。 */
+    const val EXTRA_FORCE_RELOGIN = "extra_force_relogin"
 
     // 手机版登录页：登录后跳回网盘域，BDUSS/STOKEN 落在 .baidu.com cookie。
     const val LOGIN_URL =

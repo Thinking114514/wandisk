@@ -32,12 +32,16 @@ import androidx.compose.ui.viewinterop.AndroidView
  * 应用内 WebView 打开百度手机版登录页，登录成功后从 CookieManager 捕获
  * BDUSS / STOKEN（.baidu.com 域 cookie），通过 setResult 返回给主界面。
  *
- * 抓取策略（v1.2 修复「登录后不立即出凭证」）：
+ * 抓取策略：
+ *  - 进入时记录旧 BDUSS 基线 + 同步尽力清 Cookie（不注册回调，绝不阻塞 loadUrl）；
+ *  - 抓到的 BDUSS 若等于旧基线则忽略，确保重新登录拿到的是新凭证（避免「闪一下就没了」）；
  *  - 多个百度域合并读取 cookie，避免单域 path/域差异漏读；
- *  - 抓到 BDUSS 后不立即 finish，给 STOKEN 一段宽限期（它常晚于 BDUSS 下发）；
+ *  - 抓到新 BDUSS 后不立即 finish，给 STOKEN 一段宽限期（它常晚于 BDUSS 下发）；
  *  - 轮询 + 页面加载完成双重触发，最长 5 分钟；
  *  - 顶部「我登录好了」按钮可跳过宽限期立即抓取返回，避免等待感；
  *  - 全流程写 PhoneLog，只记 cookie 键名不记值，便于排查。
+ *  注意：绝不能用 removeAllCookies 回调门控 loadUrl——部分机型回调/延迟任务不触发，
+ *  会导致页面空白后自动退回（v1.3.6 曾出现此回归，已移除）。
  */
 class WebViewLoginActivity : ComponentActivity() {
 
@@ -46,11 +50,20 @@ class WebViewLoginActivity : ComponentActivity() {
     private var polls = 0
     private var bdussSeenAt = 0L
     private var lastLoggedHost: String? = null
+    // 进入登录页时就存在的旧 BDUSS。只有抓到「不同于旧值」的凭证才算完成新的登录。
+    // 这样即使个别机型清 Cookie 失败，也不会把旧凭证误当成新登录结果秒返回。
+    private var oldBduss: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PhoneLog.d(this, "=== 登录页 onCreate ===")
         PhoneLog.d(this, "LOGIN_URL host=${Uri.parse(PhoneProtocol.LOGIN_URL).host}")
+        // 绝不做异步回调/延迟门控——上一版用 removeAllCookies 回调门控 loadUrl，
+        // 部分机型回调与延迟任务不触发，导致 loadUrl 永不发起、页面空白后自动退回（严重回归）。
+        // 改为：先记录旧 BDUSS 基线 → 同步尽力清 Cookie → 立即加载登录页（见 WebView factory）。
+        oldBduss = readCookies()["BDUSS"]?.takeIf { it.isNotBlank() }
+        clearCookiesSync()
+        PhoneLog.d(this, "进入登录页：旧 BDUSS 基线 ${if (oldBduss == null) "无" else "有"}")
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(background = Color(0xFF050505))) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -89,6 +102,7 @@ class WebViewLoginActivity : ComponentActivity() {
                                             if (!captured) checkCookies()
                                         }
                                     }
+                                    // 直接加载登录页，不做任何门控。旧 Cookie 已在进入本页前同步清除。
                                     PhoneLog.d(this@WebViewLoginActivity, "loadUrl 发起")
                                     loadUrl(PhoneProtocol.LOGIN_URL)
                                 }
@@ -124,6 +138,22 @@ class WebViewLoginActivity : ComponentActivity() {
         PhoneLog.d(this, "onPause：cookie 轮询已暂停")
     }
 
+    /**
+     * 同步尽力清除旧 Cookie：removeAllCookies 传 null 不注册回调，代码立即往下走，
+     * 绝不阻塞 loadUrl（这正是上一版卡死的根因）。清完立即 flush 促使落盘。
+     * 个别机型底层删除稍慢，由「旧 BDUSS 基线过滤」兜底，不依赖清除是否成功。
+     */
+    private fun clearCookiesSync() {
+        runCatching {
+            val cm = CookieManager.getInstance()
+            cm.removeAllCookies(null) // 关键：不传回调，避免回调不触发时永久等待
+            cm.flush()
+            PhoneLog.d(this, "已同步清除旧 Cookie（不等待回调）")
+        }.onFailure {
+            PhoneLog.d(this, "清除 Cookie 异常：${it.message}")
+        }
+    }
+
     /** 合并多个百度域的 cookie；返回 键→值，只在本类内部使用，不写日志。 */
     private fun readCookies(): Map<String, String> {
         val cm = CookieManager.getInstance()
@@ -154,6 +184,10 @@ class WebViewLoginActivity : ComponentActivity() {
         val bduss = cookies["BDUSS"]
         val stoken = cookies["STOKEN"]
         if (bduss.isNullOrBlank()) return
+
+        // 若抓到的仍是进入页面时就存在的旧 BDUSS，说明用户还没完成新登录（旧 Cookie 没清干净），
+        // 绝不能把它当新凭证秒返回——否则又是「闪一下就没了」。继续等新值。
+        if (!force && oldBduss != null && bduss == oldBduss) return
 
         if (bdussSeenAt == 0L) {
             bdussSeenAt = System.currentTimeMillis()

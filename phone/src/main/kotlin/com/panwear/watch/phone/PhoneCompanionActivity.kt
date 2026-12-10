@@ -9,7 +9,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,8 +21,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -30,11 +38,18 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.panwear.watch.phone.R
@@ -106,8 +121,10 @@ class PhoneCompanionActivity : ComponentActivity() {
                         showLog = showLogState,
                         logText = logTextState,
                         onLogin = {
-                            PhoneLog.d(this, "点「打开百度网盘登录」→ 启动登录页")
-                            loginLauncher.launch(Intent(this, WebViewLoginActivity::class.java))
+                            PhoneLog.d(this, "点「登录 / 重新登录」→ 启动登录页（登录页会先清旧 Cookie）")
+                            val intent = Intent(this, WebViewLoginActivity::class.java)
+                                .putExtra(PhoneProtocol.EXTRA_FORCE_RELOGIN, true)
+                            loginLauncher.launch(intent)
                         },
                         onClear = {
                             securePrefs.edit()
@@ -260,6 +277,149 @@ private fun AssistantHome(
                     logText,
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(12.dp),
+                )
+            }
+        }
+
+        // ---- 开发人员 ----
+        Spacer(Modifier.height(8.dp))
+        DeveloperCard()
+        Spacer(Modifier.height(8.dp))
+        GroupCard()
+    }
+}
+
+/** 官方反馈群卡片：和开发者卡片同款样式，点击弹出群二维码。 */
+@Composable
+private fun GroupCard() {
+    var showQr by remember { mutableStateOf(false) }
+    Card(onClick = { showQr = true }, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.group_avatar),
+                contentDescription = "官方反馈群头像",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                // 标签第一行，完整名称第二行，与手表端一致。
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        "官方反馈群",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "腕盘（手表版百度网盘）",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text("QQ群：", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("617271646", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+
+    // 点击群卡片弹出群二维码。
+    if (showQr) {
+        Dialog(onDismissRequest = { showQr = false }) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showQr = false },
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.dev_group),
+                    contentDescription = "官方反馈群二维码",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                )
+            }
+        }
+    }
+}
+
+/** 开发人员卡片：和手表关于页同款——圆形头像 + ty + 开发人员标签 + QQ 号。 */
+@Composable
+private fun DeveloperCard() {
+    var showSupport by remember { mutableStateOf(false) }
+    Card(onClick = { showSupport = true }, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ty_avatar),
+                contentDescription = "ty 的头像",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("ty", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            "开发人员",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Text("QQ：", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("3264826631", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+
+    // 点击开发者卡片弹出「支持开发」图片。
+    if (showSupport) {
+        Dialog(onDismissRequest = { showSupport = false }) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showSupport = false },
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.dev_support),
+                    contentDescription = "支持开发",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
                 )
             }
         }
