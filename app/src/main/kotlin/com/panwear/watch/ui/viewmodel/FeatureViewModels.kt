@@ -334,31 +334,47 @@ class PreviewViewModel @Inject constructor(
             return@launch
         }
         val tmp = File(context.cacheDir, "preview_doc_${item.fsId}.pdf")
+        var pfd: ParcelFileDescriptor? = null
+        var renderer: PdfRenderer? = null
         try {
             val bytes = repository.previewDocBytes(item, 40L * 1024 * 1024)
             tmp.writeBytes(bytes)
-            val pfd = ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY)
-            val renderer = PdfRenderer(pfd)
+            pfd = ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY)
+            val r = PdfRenderer(pfd)
+            renderer = r
             val pages = mutableListOf<Bitmap>()
-            val count = renderer.pageCount.coerceAtMost(60) // 最多渲染 60 页，防 OOM
+            val count = r.pageCount.coerceAtMost(60) // 最多渲染 60 页，防 OOM
             for (i in 0 until count) {
-                val page = renderer.openPage(i)
-                // 表屏预览：宽度按 480px、等比高度，控制单页内存。
-                val scale = 480f / page.width.toFloat()
-                val w = 480
-                val h = (page.height * scale).toInt().coerceIn(1, 900)
-                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
-                bmp.eraseColor(android.graphics.Color.WHITE)
-                page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                pages.add(bmp)
-                page.close()
+                val page = r.openPage(i)
+                try {
+                    // 表屏预览：宽度按 480px、等比高度，控制单页内存。
+                    val h = (page.height * (480f / page.width.toFloat())).toInt().coerceIn(1, 900)
+                    // 关键修复：PdfRenderer.Page.render() 只接受 ARGB_8888 / RGBA_F16，
+                    // 传 RGB_565 会抛 IllegalArgumentException: Unsupported pixel format。
+                    val bmp = Bitmap.createBitmap(480, h, Bitmap.Config.ARGB_8888)
+                    bmp.eraseColor(android.graphics.Color.WHITE)
+                    page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    pages.add(bmp)
+                } catch (oom: OutOfMemoryError) {
+                    // 手表内存紧张：保留已渲染的页提前结束，总比整份预览失败强。
+                    break
+                } finally {
+                    page.close()
+                }
             }
-            renderer.close()
-            pfd.close()
-            _state.value = PreviewUiState(docPages = pages, docTotalPages = pages.size, isLoading = false)
+            if (pages.isEmpty()) {
+                _state.value = PreviewUiState(isLoading = false, docUnsupported = true)
+            } else {
+                _state.value = PreviewUiState(docPages = pages, docTotalPages = pages.size, isLoading = false)
+            }
+        } catch (e: OutOfMemoryError) {
+            // 手表内存紧张：改为引导下载，而不是抛出原生错误文案。
+            _state.value = PreviewUiState(isLoading = false, docUnsupported = true)
         } catch (e: Exception) {
             _state.value = PreviewUiState(isLoading = false, error = BaiduErrorMapper.toUi(e))
         } finally {
+            runCatching { renderer?.close() }
+            runCatching { pfd?.close() }
             runCatching { if (tmp.exists()) tmp.delete() }
         }
     }
