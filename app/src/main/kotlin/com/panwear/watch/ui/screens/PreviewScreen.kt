@@ -3,6 +3,8 @@ package com.panwear.watch.ui.screens
 import com.panwear.watch.R
 
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,9 +30,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,6 +91,20 @@ fun PreviewScreen(
         }
     }
 
+    // PDF 走独立全屏阅读器：单击下一页、双击上一页、双指缩放。
+    // 必须在列表骨架之前分流，避免全屏内容被 ScalingLazyColumn 裁切。
+    if (item.category == PanCategory.DOCUMENT &&
+        item.name.substringAfterLast('.', "").equals("pdf", ignoreCase = true)
+    ) {
+        PdfFullScreen(
+            state = state,
+            onBack = onBack,
+            onPage = { vm.setDocPage(it) },
+            onDownload = { vm.download(item); onDownloaded() },
+        )
+        return
+    }
+
     PanScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
@@ -124,7 +143,7 @@ fun PreviewScreen(
                     }
                 }
                 item.category == PanCategory.DOCUMENT && !isPreviewableText(item) -> item {
-                    DocumentPreview(state, onPage = { vm.setDocPage(it) }, onDownload = { vm.download(item); onDownloaded() })
+                    DocumentPreview(state, onDownload = { vm.download(item); onDownloaded() })
                 }
                 item.category == PanCategory.IMAGE -> item { ImagePreview(state) }
                 item.category == PanCategory.VIDEO -> item {
@@ -267,40 +286,153 @@ private fun ArchiveEntryCard(
     }
 }
 
-/** 文档：PDF 本地渲染成图片后翻页；Office 等本地不可渲染的格式引导下载。 */
+/**
+ * PDF 全屏阅读器：页面撑满屏幕，单击下一页、双击上一页、双指缩放+拖动。
+ * 换页自动复位缩放，避免上一页的放大状态带到新页。
+ */
+@Composable
+private fun PdfFullScreen(
+    state: PreviewUiState,
+    onBack: () -> Unit,
+    onPage: (Int) -> Unit,
+    onDownload: () -> Unit,
+) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(state.docPageIndex) {
+        scale = 1f
+        offsetX = 0f
+        offsetY = 0f
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        when {
+            state.isLoading || (state.docPage == null && !state.docUnsupported && state.error == null) ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    LoadingState("正在打开文档…")
+                }
+
+            state.error != null && state.docPage == null ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        ErrorState(state.error?.message ?: "加载失败", onRetry = null)
+                    }
+                }
+
+            state.docUnsupported ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("无法在此预览", style = MaterialTheme.typography.titleMedium, color = Coral)
+                        Spacer(Modifier.height(8.dp))
+                        Text("该文档暂不支持手表在线预览，请下载后查看。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = onDownload) { Text("下载到手表") }
+                    }
+                }
+
+            state.docPage != null -> {
+                val bmp = state.docPage!!
+                val idx = state.docPageIndex
+                val total = state.docTotalPages
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "文档第 ${idx + 1} 页",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offsetX
+                            translationY = offsetY
+                        }
+                        // 缩放/拖动必须先于点击处理，否则点击手势会抢走事件。
+                        .pointerInput(Unit) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                scale = (scale * zoom).coerceIn(1f, 5f)
+                                if (scale > 1f) {
+                                    offsetX += pan.x
+                                    offsetY += pan.y
+                                } else {
+                                    offsetX = 0f
+                                    offsetY = 0f
+                                }
+                            }
+                        }
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onTap = { if (idx < total - 1) onPage(idx + 1) },
+                                onDoubleTap = { if (idx > 0) onPage(idx - 1) },
+                            )
+                        },
+                )
+                // 页码 + 翻页提示，半透明浮层。
+                Column(
+                    Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        "${idx + 1} / $total",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                    )
+                    Text(
+                        "单击下一页 · 双击上一页",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.55f),
+                    )
+                }
+                if (state.docPageLoading) {
+                    Text(
+                        "翻页中…",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Lime,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+                    )
+                }
+            }
+        }
+        // 返回按钮常驻左下角，避免与点击翻页冲突。
+        Button(
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(8.dp)
+                .size(42.dp),
+            shape = CircleShape,
+            containerColor = Color.Black.copy(alpha = 0.55f),
+            contentColor = Color.White,
+            contentPadding = PaddingValues(0.dp),
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Image(
+                    painter = painterResource(R.drawable.ic_win11_back),
+                    contentDescription = "返回",
+                    colorFilter = ColorFilter.tint(Color.White),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+/** 文档：非 PDF 的可预览文本走 TextPreview；Office 等本地不可渲染的格式引导下载。 */
 @Composable
 private fun DocumentPreview(
     state: PreviewUiState,
-    onPage: (Int) -> Unit,
     onDownload: () -> Unit,
 ) {
     when {
         state.isLoading -> LoadingState("正在加载文档…")
-        state.error != null && state.docPages == null -> ErrorState(state.error?.message ?: "加载失败", onRetry = null)
+        state.error != null && state.docPage == null -> ErrorState(state.error?.message ?: "加载失败", onRetry = null)
         state.docUnsupported -> {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 Text("在线预览暂不可用", style = MaterialTheme.typography.titleMedium, color = Coral)
-                Text("该格式手表无法在线排版，请下载后用支持该格式的应用查看。PDF 可在此直接翻页预览。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                Text("该格式手表无法在线排版，请下载后用支持该格式的应用查看。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) { Text("下载到手表") }
-            }
-        }
-        !state.docPages.isNullOrEmpty() -> {
-            val pages = state.docPages
-            val idx = state.docPageIndex.coerceIn(0, pages.lastIndex)
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                AsyncImage(
-                    model = pages[idx],
-                    contentDescription = "文档第 ${idx + 1} 页",
-                    modifier = Modifier.fillMaxWidth().height(180.dp),
-                )
-                Spacer(Modifier.height(6.dp))
-                Text("第 ${idx + 1} / ${pages.size} 页", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onPage(idx - 1) }, enabled = idx > 0) { Text("上一页") }
-                    Button(onClick = { onPage(idx + 1) }, enabled = idx < pages.lastIndex) { Text("下一页") }
-                }
             }
         }
         else -> Text("无预览数据", style = MaterialTheme.typography.bodySmall, color = TextMuted)

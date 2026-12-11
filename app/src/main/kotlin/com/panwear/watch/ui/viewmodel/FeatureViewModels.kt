@@ -37,6 +37,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 data class BrowseUiState(
@@ -222,10 +226,11 @@ data class PreviewUiState(
     val archiveStack: List<String> = listOf("/"),
     /** 该压缩包在线列表是否支持目录下钻（部分格式/账号不支持）。 */
     val archiveBrowseSupported: Boolean = true,
-    // 文档分页预览（PDF 用 PdfRenderer 本地渲染成图片）
-    val docPages: List<Bitmap>? = null,
+    // 文档全屏预览：按需渲染当前页（不缓存全部页，省手表内存）
+    val docPage: Bitmap? = null,
     val docPageIndex: Int = 0,
     val docTotalPages: Int = 0,
+    val docPageLoading: Boolean = false,
     val docUnsupported: Boolean = false,
     // 云端解压任务
     val unzipTask: UnzipTask? = null,
@@ -320,68 +325,110 @@ class PreviewViewModel @Inject constructor(
             }
     }
 
+    // ===== PDF 全屏阅读器：Renderer 跨翻页复用，按需渲染当前页 =====
+    // 旧实现一次性渲染全部 60 页（每页 ARGB_8888 ~1.3MB，共 ~78MB）且在主线程，
+    // 导致首屏要等十几秒又卡；现改为只渲染当前页 + 后台线程，首屏秒开。
+    private var pdfRenderer: PdfRenderer? = null
+    private var pdfPfd: ParcelFileDescriptor? = null
+    private var pdfTmp: File? = null
+    private val renderMutex = Mutex()
+
+    private fun closePdf() {
+        runCatching { pdfRenderer?.close() }
+        runCatching { pdfPfd?.close() }
+        runCatching { pdfTmp?.let { if (it.exists()) it.delete() } }
+        pdfRenderer = null
+        pdfPfd = null
+        pdfTmp = null
+    }
+
+    /** 把 PDF 指定页渲染成位图（IO 线程调用）。PdfRenderer 只接受 ARGB_8888。 */
+    private fun renderPdfPage(renderer: PdfRenderer, index: Int): Bitmap? {
+        if (index < 0 || index >= renderer.pageCount) return null
+        val page = renderer.openPage(index)
+        return try {
+            // 全屏预览：宽度按 900px（缩放仍清晰），等比高度，单页内存约 4MB。
+            val h = (page.height * (900f / page.width.toFloat())).toInt().coerceIn(1, 1400)
+            val bmp = Bitmap.createBitmap(900, h, Bitmap.Config.ARGB_8888)
+            bmp.eraseColor(android.graphics.Color.WHITE)
+            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            bmp
+        } finally {
+            page.close()
+        }
+    }
+
     /**
-     * 文档在线预览：下载文档字节到临时文件，用 PdfRenderer 逐页渲染成图片。
-     * PDF 本地渲染稳定可靠；Office（doc/docx/xls/xlsx/ppt/pptx）本地无法渲染，
-     * 明确标记 unsupported，UI 引导下载，避免假预览。
+     * 文档在线预览：下载字节 → 打开 PdfRenderer → 只渲染第 1 页即显示。
+     * 下载与渲染都在 IO 线程，不阻塞 UI；Renderer 保留供翻页复用。
+     * Office（doc/docx/...）本地无法渲染，标记 unsupported 引导下载。
      */
     fun loadDocument(item: PanItem) = viewModelScope.launch {
         _state.value = PreviewUiState(isLoading = true)
         val ext = item.name.substringAfterLast('.', "").lowercase()
         if (ext != "pdf") {
-            // 非 PDF 的 Office 文档：本地无渲染引擎，诚实提示，不假装在预览。
             _state.value = PreviewUiState(docUnsupported = true, isLoading = false)
             return@launch
         }
-        val tmp = File(context.cacheDir, "preview_doc_${item.fsId}.pdf")
-        var pfd: ParcelFileDescriptor? = null
-        var renderer: PdfRenderer? = null
-        try {
-            val bytes = repository.previewDocBytes(item, 40L * 1024 * 1024)
-            tmp.writeBytes(bytes)
-            pfd = ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY)
-            val r = PdfRenderer(pfd)
-            renderer = r
-            val pages = mutableListOf<Bitmap>()
-            val count = r.pageCount.coerceAtMost(60) // 最多渲染 60 页，防 OOM
-            for (i in 0 until count) {
-                val page = r.openPage(i)
-                try {
-                    // 表屏预览：宽度按 480px、等比高度，控制单页内存。
-                    val h = (page.height * (480f / page.width.toFloat())).toInt().coerceIn(1, 900)
-                    // 关键修复：PdfRenderer.Page.render() 只接受 ARGB_8888 / RGBA_F16，
-                    // 传 RGB_565 会抛 IllegalArgumentException: Unsupported pixel format。
-                    val bmp = Bitmap.createBitmap(480, h, Bitmap.Config.ARGB_8888)
-                    bmp.eraseColor(android.graphics.Color.WHITE)
-                    page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    pages.add(bmp)
-                } catch (oom: OutOfMemoryError) {
-                    // 手表内存紧张：保留已渲染的页提前结束，总比整份预览失败强。
-                    break
-                } finally {
-                    page.close()
+        withContext(Dispatchers.IO) {
+            closePdf()
+            try {
+                val bytes = repository.previewDocBytes(item, 40L * 1024 * 1024)
+                val tmp = File(context.cacheDir, "preview_doc_${item.fsId}.pdf")
+                tmp.writeBytes(bytes)
+                val pfd = ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY)
+                val renderer = PdfRenderer(pfd)
+                pdfTmp = tmp
+                pdfPfd = pfd
+                pdfRenderer = renderer
+                val total = renderer.pageCount
+                val first = renderPdfPage(renderer, 0)
+                if (first == null) {
+                    _state.value = PreviewUiState(isLoading = false, docUnsupported = true)
+                } else {
+                    _state.value = PreviewUiState(
+                        docPage = first, docTotalPages = total, docPageIndex = 0, isLoading = false,
+                    )
                 }
-            }
-            if (pages.isEmpty()) {
+            } catch (e: OutOfMemoryError) {
                 _state.value = PreviewUiState(isLoading = false, docUnsupported = true)
-            } else {
-                _state.value = PreviewUiState(docPages = pages, docTotalPages = pages.size, isLoading = false)
+            } catch (e: Exception) {
+                _state.value = PreviewUiState(isLoading = false, error = BaiduErrorMapper.toUi(e))
             }
-        } catch (e: OutOfMemoryError) {
-            // 手表内存紧张：改为引导下载，而不是抛出原生错误文案。
-            _state.value = PreviewUiState(isLoading = false, docUnsupported = true)
-        } catch (e: Exception) {
-            _state.value = PreviewUiState(isLoading = false, error = BaiduErrorMapper.toUi(e))
-        } finally {
-            runCatching { renderer?.close() }
-            runCatching { pfd?.close() }
-            runCatching { if (tmp.exists()) tmp.delete() }
         }
     }
 
-    fun setDocPage(index: Int) {
+    /** 翻页：后台渲染目标页，成功后替换当前页位图。 */
+    fun setDocPage(index: Int) = viewModelScope.launch {
+        val renderer = pdfRenderer ?: return@launch
         val total = _state.value.docTotalPages
-        if (total > 0) _state.value = _state.value.copy(docPageIndex = index.coerceIn(0, total - 1))
+        if (total <= 0) return@launch
+        val target = index.coerceIn(0, total - 1)
+        if (target == _state.value.docPageIndex) return@launch
+        _state.value = _state.value.copy(docPageLoading = true)
+        withContext(Dispatchers.IO) {
+            renderMutex.withLock {
+                val bmp = try {
+                    renderPdfPage(renderer, target)
+                } catch (e: OutOfMemoryError) {
+                    null
+                } catch (e: Exception) {
+                    null
+                }
+                if (bmp != null) {
+                    _state.value = _state.value.copy(
+                        docPage = bmp, docPageIndex = target, docPageLoading = false,
+                    )
+                } else {
+                    _state.value = _state.value.copy(docPageLoading = false)
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        closePdf()
+        super.onCleared()
     }
 
     /** 触发云端解压到指定网盘目录。 */
