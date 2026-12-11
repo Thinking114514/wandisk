@@ -23,8 +23,8 @@ android {
         applicationId = "com.panwear.watch"
         minSdk = 30
         targetSdk = 35
-        versionCode = 185
-        versionName = "2.0.85"
+        versionCode = 186
+        versionName = "2.0.86"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BAIDU_CLIENT_ID", "\"" + prop("baidu.client.id") + "\"")
         buildConfigField("String", "BAIDU_CLIENT_SECRET", "\"" + prop("baidu.client.secret") + "\"")

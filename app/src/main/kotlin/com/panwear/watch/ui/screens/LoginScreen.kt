@@ -38,6 +38,7 @@ import com.panwear.watch.ui.components.rememberRemoteInputLauncher
 import com.panwear.watch.ui.theme.Coral
 import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.TextMuted
+import com.panwear.watch.data.model.AuthSession
 import com.panwear.watch.ui.viewmodel.AuthViewModel
 import com.panwear.watch.ui.viewmodel.ShizukuViewModel
 import com.panwear.watch.shizuku.ShizukuManager
@@ -58,6 +59,9 @@ import kotlinx.serialization.json.jsonPrimitive
 @Composable
 fun LoginScreen(
     onBack: () -> Unit,
+    // 冷启动/更新后进入为 false：凭证恢复为已登录时自动进主页，保持登录态。
+    // 用户主动点「重新登录」为 true：停留登录页，不被自动弹回（避免「闪一下就没了」）。
+    relogin: Boolean = false,
     onWebLogin: () -> Unit = {},
     vm: AuthViewModel = hiltViewModel(),
     shizukuVm: ShizukuViewModel = hiltViewModel(),
@@ -78,11 +82,21 @@ fun LoginScreen(
     // 收进二级菜单，一级只保留最可靠的「粘贴 BDUSS/STOKEN」。
     var showWebLogin by remember { mutableStateOf(false) }
 
-    // 只在「本次登录动作成功」时才自动回主页。
-    // 关键修复：旧逻辑用 `if (session !is Anonymous) onBack()` 判断，
-    // 已登录用户点「重新登录」→ 进入登录页时 session 已是登录态 → 立刻 onBack →
-    // 表现就是「闪一下就没了」。改用 loginSuccess 事件，只有真正完成一次登录才返回。
-    LaunchedEffect(Unit) { vm.loginSuccess.collect { onBack() } }
+    // 两种自动进主页的场景，用 once 标记避免重复跳转（跳转后本页即销毁）：
+    // 1) 冷启动/更新后（relogin=false）：TokenStore 异步从加密存储恢复凭证，
+    //    session 由 Anonymous 翻转为已登录 → 必须自动进主页，否则用户会以为「登录态没保持」。
+    // 2) 本次登录动作成功（loginSuccess 事件）→ 进主页。
+    // 关键：relogin=true（用户主动点「重新登录」）时绝不能因 session 已是登录态就自动返回，
+    // 否则又回到「闪一下就没了」。所以场景 1 严格用 !relogin 门控。
+    val session by vm.session.collectAsStateWithLifecycle()
+    var navigatedHome by remember { mutableStateOf(false) }
+    LaunchedEffect(session, relogin) {
+        if (!relogin && !navigatedHome && session !is AuthSession.Anonymous) {
+            navigatedHome = true
+            onBack()
+        }
+    }
+    LaunchedEffect(Unit) { vm.loginSuccess.collect { if (!navigatedHome) { navigatedHome = true; onBack() } } }
 
     PanScreenScaffold(scrollState = listState) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {

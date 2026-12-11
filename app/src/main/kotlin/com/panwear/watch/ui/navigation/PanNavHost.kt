@@ -32,10 +32,15 @@ import com.panwear.watch.ui.components.RoundToast
 @Composable
 fun PanNavHost(navController: NavHostController) {
     // Wear OS 标准返回动画：左边缘右滑页面沿圆弧跟手划走；系统返回键支持预测性滑走过渡
-    SwipeDismissableNavHost(navController = navController, startDestination = Routes.LOGIN) {
-        composable(Routes.LOGIN) {
+    SwipeDismissableNavHost(navController = navController, startDestination = Routes.login(false)) {
+        composable(
+            Routes.LOGIN,
+            arguments = listOf(navArgument("relogin") { type = NavType.BoolType; defaultValue = false }),
+        ) { entry ->
             val ctx = navController.context
+            val relogin = entry.arguments?.getBoolean("relogin") ?: false
             LoginScreen(
+                relogin = relogin,
                 onBack = { navController.navigate(Routes.HOME) { popUpTo(Routes.LOGIN) { inclusive = true } } },
                 onWebLogin = {
                     // 多数 Wear 固件没有系统 WebView：先探测，避免跳进一个只能「返回」的死页面。
@@ -63,7 +68,7 @@ fun PanNavHost(navController: NavHostController) {
                 onShareOpen = { navController.navigate(Routes.SHARE_OPEN) },
                 onCapacity = { navController.navigate(Routes.CAPACITY) },
                 onSettings = { navController.navigate(Routes.SETTINGS) },
-                onLogin = { navController.navigate(Routes.LOGIN) },
+                onLogin = { navController.navigate(Routes.login(true)) },
             )
         }
         composable(
@@ -154,7 +159,7 @@ fun PanNavHost(navController: NavHostController) {
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
-                onLogin = { navController.navigate(Routes.LOGIN) },
+                onLogin = { navController.navigate(Routes.login(true)) },
                 onAbout = { navController.navigate(Routes.ABOUT) },
             )
         }
