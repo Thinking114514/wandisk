@@ -6,6 +6,9 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -312,6 +315,14 @@ private fun PdfFullScreen(
         }
     }
 
+    // 关键：onRotaryScrollEvent 只会把表冠事件发给「已获得焦点」的组件（或其子组件）。
+    // 三星旋转表圈/虚拟表冠与物理表冠走同一套标准 rotary 事件，同样遵守这个规则。
+    // 必须让容器 focusable 并主动 requestFocus，否则表冠翻页完全收不到事件。
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
     LaunchedEffect(state.docPageIndex) {
         scale = 1f
         offsetX = 0f
@@ -346,7 +357,16 @@ private fun PdfFullScreen(
         true // 消费事件
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            // 表冠事件挂在整个全屏容器上；顺序必须是 rotary -> focusRequester -> focusable，
+            // 且容器需持有焦点，其子页面（含背面按钮）事件才会冒泡到这里。
+            .then(rotaryModifier)
+            .focusRequester(focusRequester)
+            .focusable()
+    ) {
         when {
             state.isLoading || (state.docPage == null && !state.docUnsupported && state.error == null) ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -381,8 +401,7 @@ private fun PdfFullScreen(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxSize()
-                        // 表冠翻页：挂在整个页面容器上，不需焦点。
-                        .then(rotaryModifier)
+                        // 表冠事件由外层全屏 Box 统一接收（需焦点），这里只管缩放/拖动。
                         .graphicsLayer {
                             scaleX = scale
                             scaleY = scale
