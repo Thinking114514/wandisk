@@ -22,6 +22,7 @@ import android.os.ParcelFileDescriptor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import com.panwear.watch.data.remote.BaiduErrorMapper
+import com.panwear.watch.data.remote.BaiduPanApi.DocTooLargeException
 import com.panwear.watch.data.repository.PanRepository
 import com.panwear.watch.transfer.TransferScheduler
 import com.panwear.watch.util.joinPath
@@ -232,6 +233,8 @@ data class PreviewUiState(
     val docTotalPages: Int = 0,
     val docPageLoading: Boolean = false,
     val docUnsupported: Boolean = false,
+    /** PDF 超过在线预览大小上限，UI 文案引导「下载后查看」。 */
+    val docTooLarge: Boolean = false,
     // 云端解压任务
     val unzipTask: UnzipTask? = null,
 )
@@ -336,7 +339,8 @@ class PreviewViewModel @Inject constructor(
     private fun closePdf() {
         runCatching { pdfRenderer?.close() }
         runCatching { pdfPfd?.close() }
-        runCatching { pdfTmp?.let { if (it.exists()) it.delete() } }
+        // 不删除临时文件：作为预览缓存复用（弱网下反复打开同一 PDF 不必重下）。
+        // 文件位于 cacheDir，系统存储紧张时会自动清理；损坏文件在 loadDocument 里校验删除。
         pdfRenderer = null
         pdfPfd = null
         pdfTmp = null
@@ -372,12 +376,29 @@ class PreviewViewModel @Inject constructor(
         }
         withContext(Dispatchers.IO) {
             closePdf()
+            // 缓存按 fsId + size 命名：同一文件重复打开（日志里曾连下十几次）直接复用，
+            // 弱网下不再反复下载。打开新文件时 closePdf 会删掉上一份缓存。
+            val tmp = File(context.cacheDir, "preview_doc_${item.fsId}_${item.size}.pdf")
+            fun isValidPdf(f: File): Boolean = runCatching {
+                if (!f.exists() || f.length() < 1024L) return@runCatching false
+                // 校验 PDF 魔数 %PDF，避免复用网络中断残留的半截损坏文件。
+                f.inputStream().use { s ->
+                    val magic = ByteArray(4)
+                    s.read(magic, 0, 4) == 4 && magic.contentEquals("%PDF".toByteArray())
+                }
+            }.getOrDefault(false)
             try {
-                val bytes = repository.previewDocBytes(item, 40L * 1024 * 1024)
-                val tmp = File(context.cacheDir, "preview_doc_${item.fsId}.pdf")
-                tmp.writeBytes(bytes)
+                if (!isValidPdf(tmp)) {
+                    repository.downloadDocTo(item, tmp, 60L * 1024 * 1024)
+                }
                 val pfd = ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY)
-                val renderer = PdfRenderer(pfd)
+                val renderer = try {
+                    PdfRenderer(pfd)
+                } catch (e: Exception) {
+                    // 缓存可能是损坏文件，删除后让下次强制重下。
+                    runCatching { tmp.delete() }
+                    throw e
+                }
                 pdfTmp = tmp
                 pdfPfd = pfd
                 pdfRenderer = renderer
@@ -390,6 +411,9 @@ class PreviewViewModel @Inject constructor(
                         docPage = first, docTotalPages = total, docPageIndex = 0, isLoading = false,
                     )
                 }
+            } catch (e: DocTooLargeException) {
+                // 超大文件：明确引导下载，而不是误报网络断开。
+                _state.value = PreviewUiState(isLoading = false, docUnsupported = true, docTooLarge = true)
             } catch (e: OutOfMemoryError) {
                 _state.value = PreviewUiState(isLoading = false, docUnsupported = true)
             } catch (e: Exception) {

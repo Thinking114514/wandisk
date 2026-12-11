@@ -41,6 +41,9 @@ class RemotePanRepository @Inject constructor(
     override suspend fun previewDocBytes(item: com.panwear.watch.data.model.PanItem, maxBytes: Long) =
         api.previewDocBytes(resolveDownload(item.path), maxBytes)
 
+    override suspend fun downloadDocTo(item: com.panwear.watch.data.model.PanItem, target: java.io.File, maxBytes: Long) =
+        api.downloadDocTo(resolveDownload(item.path), target, maxBytes)
+
     override suspend fun loginWithCookies(bduss: String, stoken: String?) {
         // 真 BDUSS 是一长串字母数字（约 200+ 字符）。过短/含空白说明粘贴内容不对，
         // 直接给出明确提示，避免"看起来登录了但主页报错"的困惑。

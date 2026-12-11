@@ -531,6 +531,66 @@ class BaiduPanApi @Inject constructor(
         throw IOException("无法读取文档内容")
     }
 
+    /**
+     * 文档过大，超出在线预览上限。单独成类，便于 UI 区分并引导「下载后查看」，
+     * 而不是误报成网络断开。
+     */
+    class DocTooLargeException(val sizeBytes: Long) : IOException("文档过大，超出在线预览上限")
+
+    /**
+     * 文档预览专用：流式下载到目标文件（不全量读进内存，避免手表 OOM），
+     * 带 3 次指数退避重试应对弱网瞬时断流，并用 Content-Length 提前拦截超大文件。
+     *
+     * 手表 Wi-Fi 常间歇性掉线：普通一次读取失败率很高，必须重试整个下载；
+     * 每轮失败会清空已写入的临时文件，下一轮从头写，避免残留半个损坏 PDF。
+     *
+     * @return 实际写入字节数
+     */
+    suspend fun downloadDocTo(url: String, target: java.io.File, maxBytes: Long): Long = withContext(Dispatchers.IO) {
+        var lastError: IOException? = null
+        repeat(3) { attempt ->
+            if (attempt > 0) delay(800L * 2.0.pow(attempt - 1).toLong())
+            runCatching { if (target.exists()) target.delete() }
+            try {
+                val resp = openDownload(url)
+                if (!resp.isSuccessful) {
+                    val code = resp.code
+                    resp.close()
+                    throw IOException("文档下载失败（HTTP $code）")
+                }
+                resp.body?.use { body ->
+                    // 提前识别超大文件，避免浪费流量下载几十 MB 后才发现打不开。
+                    val declared = body.contentLength()
+                    if (declared > maxBytes) throw DocTooLargeException(declared)
+                    val src = body.source()
+                    java.io.BufferedOutputStream(target.outputStream(), 16 * 1024).use { out ->
+                        val buf = ByteArray(16 * 1024)
+                        var remaining = maxBytes
+                        var total = 0L
+                        while (remaining > 0) {
+                            val n = src.read(buf, 0, minOf(buf.size.toLong(), remaining).toInt())
+                            if (n == -1) break
+                            out.write(buf, 0, n)
+                            total += n
+                            remaining -= n
+                        }
+                        out.flush()
+                        if (total <= 0L) throw IOException("文档内容为空")
+                        apiLog.append("previewDoc", "第 ${attempt + 1} 次下载成功 bytes=$total")
+                        return@withContext total
+                    }
+                }
+                throw IOException("无法读取文档内容")
+            } catch (e: DocTooLargeException) {
+                throw e // 超大文件不重试，直接上抛引导下载
+            } catch (e: IOException) {
+                lastError = e
+                apiLog.append("previewDoc", "第 ${attempt + 1} 次失败: ${e.message}")
+            }
+        }
+        throw lastError ?: IOException("文档下载失败")
+    }
+
     // ---------- 分享 ----------
 
     suspend fun createShare(fsIds: List<Long>, password: String?, periodDays: Int): ShareInfo {

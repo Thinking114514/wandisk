@@ -385,7 +385,12 @@ private fun PdfFullScreen(
                     Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("无法在此预览", style = MaterialTheme.typography.titleMedium, color = Coral)
                         Spacer(Modifier.height(8.dp))
-                        Text("该文档暂不支持手表在线预览，请下载后查看。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                        Text(
+                            if (state.docTooLarge) "文件较大，手表在线打开失败。请下载到手表后用本地阅读器查看。"
+                            else "该文档暂不支持手表在线预览，请下载后查看。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMuted,
+                        )
                         Spacer(Modifier.height(12.dp))
                         Button(onClick = onDownload) { Text("下载到手表") }
                     }

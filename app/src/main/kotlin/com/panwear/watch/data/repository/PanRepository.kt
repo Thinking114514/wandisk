@@ -31,6 +31,8 @@ interface PanRepository {
     suspend fun unzip(path: String, topath: String): Long
     suspend fun unzipTaskStatus(taskId: Long): com.panwear.watch.data.model.UnzipTask
     suspend fun previewDocBytes(item: PanItem, maxBytes: Long): ByteArray
+    /** 文档预览：流式下载到目标文件（带重试），返回实际字节数。 */
+    suspend fun downloadDocTo(item: PanItem, target: java.io.File, maxBytes: Long): Long
     suspend fun loginWithCookies(bduss: String, stoken: String?)
     suspend fun logout()
 }
