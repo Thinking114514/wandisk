@@ -4,8 +4,8 @@ import com.panwear.watch.R
 
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -287,8 +287,9 @@ private fun ArchiveEntryCard(
 }
 
 /**
- * PDF 全屏阅读器：页面撑满屏幕，单击下一页、双击上一页、双指缩放+拖动。
- * 换页自动复位缩放，避免上一页的放大状态带到新页。
+ * PDF 全屏阅读器：页面撑满屏幕，转表冠翻页、双指缩放+拖动。
+ * 表冠累积滚动超过阈值翻一页（正向下翻/负向上翻），翻页后进入短冷却，
+ * 避免转动惯性一次翻很多页；缩放状态换页自动复位。
  */
 @Composable
 private fun PdfFullScreen(
@@ -301,10 +302,48 @@ private fun PdfFullScreen(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
 
+    // 表冠翻页状态放在普通对象里（表冠事件极频繁，用 Compose State 会反复触发重组）。
+    // 翻页靠 ViewModel 的 state 变化驱动重组，这里只做累积与冷却判断。
+    val rotary = remember {
+        object {
+            var accum = 0f
+            var cooldownUntil = 0L
+            var lastDir = 0f
+        }
+    }
+
     LaunchedEffect(state.docPageIndex) {
         scale = 1f
         offsetX = 0f
         offsetY = 0f
+    }
+
+    // 翻页阈值（像素）：表冠一格约 ~100px，60 让轻转即可翻页又不至于太灵敏。
+    val pageThreshold = 60f
+    val rotaryModifier = Modifier.onRotaryScrollEvent { event ->
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now < rotary.cooldownUntil) {
+            return@onRotaryScrollEvent true // 冷却期内吞掉事件，防止惯性连翻
+        }
+        val delta = event.verticalScrollPixels
+        if (delta == 0f) return@onRotaryScrollEvent true
+        val dir = if (delta > 0) 1f else -1f
+        // 方向切换时重置累积，避免来回抖动误翻。
+        if (dir != rotary.lastDir && rotary.lastDir != 0f) rotary.accum = 0f
+        rotary.lastDir = dir
+        rotary.accum += delta
+        val total = state.docTotalPages
+        if (kotlin.math.abs(rotary.accum) >= pageThreshold && total > 1) {
+            val target = state.docPageIndex + if (rotary.accum > 0) 1 else -1
+            if (target in 0 until total) {
+                onPage(target)
+                rotary.accum = 0f
+                rotary.cooldownUntil = now + 260L
+            } else {
+                rotary.accum = 0f // 已到首页/末页，避免继续累积
+            }
+        }
+        true // 消费事件
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -342,13 +381,15 @@ private fun PdfFullScreen(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxSize()
+                        // 表冠翻页：挂在整个页面容器上，不需焦点。
+                        .then(rotaryModifier)
                         .graphicsLayer {
                             scaleX = scale
                             scaleY = scale
                             translationX = offsetX
                             translationY = offsetY
                         }
-                        // 缩放/拖动必须先于点击处理，否则点击手势会抢走事件。
+                        // 双指缩放 + 拖动（放大后）。
                         .pointerInput(Unit) {
                             detectTransformGestures { _, pan, zoom, _ ->
                                 scale = (scale * zoom).coerceIn(1f, 5f)
@@ -360,12 +401,6 @@ private fun PdfFullScreen(
                                     offsetY = 0f
                                 }
                             }
-                        }
-                        .pointerInput(Unit) {
-                            detectTapGestures(
-                                onTap = { if (idx < total - 1) onPage(idx + 1) },
-                                onDoubleTap = { if (idx > 0) onPage(idx - 1) },
-                            )
                         },
                 )
                 // 页码 + 翻页提示，半透明浮层。
@@ -379,7 +414,7 @@ private fun PdfFullScreen(
                         color = Color.White.copy(alpha = 0.85f),
                     )
                     Text(
-                        "单击下一页 · 双击上一页",
+                        "转动表冠翻页 · 双指缩放",
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White.copy(alpha = 0.55f),
                     )
@@ -394,7 +429,7 @@ private fun PdfFullScreen(
                 }
             }
         }
-        // 返回按钮常驻左下角，避免与点击翻页冲突。
+        // 返回按钮常驻左下角。
         Button(
             onClick = onBack,
             modifier = Modifier
