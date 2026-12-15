@@ -21,7 +21,16 @@
 - 禁止手工 `rm 产物/腕盘-v*.apk` 批量删包——用户需要回档能力。
 - **只出正式版（2026-12-13 用户明确要求）**：以后每次迭代构建完直接 `tools/release.sh` 归档为正式版，
   不再另建「vX.Y.Z测试版」目录。原因：测试包与正式版内容完全一致，重复产出只增加安装选择成本。
-- 当前版本：**v2.4.53 (273)**。全量多语言切换（九语言），文案表 **532 条/语言**。
+- 当前版本：**v2.4.54 (274)**。全量多语言切换（九语言），文案表 **533 条/语言**。
+  - **手机兼容 + 布局适配（v2.4.54，用户要求）**：① 闪退根因是 `MainActivity` 注册 `AmbientLifecycleObserver`
+    依赖手表共享库 `com.google.android.wearable`，手机无此库在生命周期回调抛 `IllegalStateException: Could not find
+    wearable shared library classes`（`runCatching` 兜不住异步回调）；现在 `packageManager.hasSystemFeature(FEATURE_WATCH)`
+    为 true 才注册。manifest `android.hardware.type.watch` 改 `required="false"`。② 新增 `LocalIsWatch`（默认 true，手表行为不变）：
+    非手表设备跳过 `ScreenShapeOnboardingDialog`；`PanGlassScaffold` 用 `WatchViewport` 把页面内容限宽 360dp 顶部居中（背景仍全屏）；
+    `PanScreenScaffold` 手机模式不画手表时间/滚动条，padding 避开状态栏与手势栏；`GlassDialogSurface` 弹层内容限宽 360dp 居中；
+    `RoundToast` 方屏药丸限宽 320dp；`GlassAlertDialog` 按钮居中。③ 检查更新失败改为本地化短提示，原始异常写 `Log.w`。
+  - 模拟器实测：`phone34`（Android 14 手机镜像 x86_64，无 KVM 纯软件 TCG，`-wipe-data` 后首次启动约 5–10 分钟），
+    `adb install -r app/build/outputs/apk/debug/app-universal-debug.apk`。
   - **开源 + 关于页开源入口（v2.4.53，用户要求）**：项目以 MIT 许可证开源（根目录 `LICENSE`、README 增加开源地址与许可说明；
     `.gitignore` 排除 `产物/`、`更新发布/`、`*.apk`，`产物/` 已从 git 索引移除，只留源码+文档）。外链集中在
     `util/AppLinks.kt`（`OPEN_SOURCE_URL = https://github.com/Thinking114514/wandisk`）。设置 → 关于页在「检查更新」下方

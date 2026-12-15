@@ -1,6 +1,7 @@
 package com.panwear.watch
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -34,6 +35,7 @@ import com.panwear.watch.ui.components.RoundToastHost
 import com.panwear.watch.ui.components.ScreenShapeOnboardingDialog
 import com.panwear.watch.ui.navigation.PanNavHost
 import com.panwear.watch.ui.theme.AmbientState
+import com.panwear.watch.ui.theme.LocalIsWatch
 import com.panwear.watch.ui.theme.LocalScreenShape
 import com.panwear.watch.ui.theme.PanWearTheme
 import com.panwear.watch.ui.theme.applyAccent
@@ -56,14 +58,20 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         tileTarget.value = intent?.getStringExtra("tile_target")
         // singleTask：Activity 已在前台时点击 Tile 会走 onNewIntent 而非 onCreate。
-        // 部分设备 Ambient 支持异常，失败仅代表无 AOD 降级，不应阻止启动。
-        runCatching {
-            lifecycle.addObserver(
-                AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
-                    override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) { AmbientState.set(true) }
-                    override fun onExitAmbient() { AmbientState.set(false) }
-                })
-            )
+        // AmbientLifecycleObserver 依赖手表的 com.google.android.wearable 共享库，手机上
+        // 注册后会在生命周期回调里抛 IllegalStateException（Could not find wearable shared
+        // library classes）导致启动即崩，且 runCatching 捕获不到异步回调里的异常。
+        // 因此只在真正的手表设备上启用 AOD 监听。
+        val isWatchDevice = packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
+        if (isWatchDevice) {
+            runCatching {
+                lifecycle.addObserver(
+                    AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
+                        override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) { AmbientState.set(true) }
+                        override fun onExitAmbient() { AmbientState.set(false) }
+                    })
+                )
+            }
         }
         setContent {
             // 莫奈取色 / 自定义强调色：随设置实时应用，全局（芯片/按钮/标题等）立即变色。
@@ -103,6 +111,7 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             CompositionLocalProvider(
+                LocalIsWatch provides isWatchDevice,
                 LocalScreenShape provides shape,
                 LocalBouncy provides (settings?.bouncyEnabled ?: false),
                 LocalUiMotion provides (settings?.uiMotionEnabled ?: false),
@@ -139,7 +148,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 // 首次启动：展示形状确认（默认选中自动检测结果，可手动纠正），确认后不再弹出。
-                if (settings?.screenShapeOnboarded == false) {
+                // 手机等非手表设备没有圆/方表盘概念，不弹。
+                if (isWatchDevice && settings?.screenShapeOnboarded == false) {
                     ScreenShapeOnboardingDialog(
                         detected = detected,
                         onConfirm = { mode -> scope.launch { settingsRepository.setScreenShapeMode(mode) } },

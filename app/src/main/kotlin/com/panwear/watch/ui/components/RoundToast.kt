@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.panwear.watch.ui.theme.LocalIsWatch
 import com.panwear.watch.ui.theme.LocalScreenShape
 import com.panwear.watch.ui.theme.Lime
 import com.panwear.watch.ui.theme.ScreenShape
@@ -213,7 +215,7 @@ fun RoundToastHost() {
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .padding(horizontal = 18.dp, vertical = 52.dp)
-                            .fillMaxWidth()
+                            .then(if (LocalIsWatch.current) Modifier.fillMaxWidth() else Modifier.widthIn(max = 320.dp))
                             .then(glassMod)
                             .padding(horizontal = 16.dp, vertical = 9.dp),
                     )

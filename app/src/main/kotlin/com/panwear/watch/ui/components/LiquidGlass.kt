@@ -4,7 +4,10 @@ import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -13,6 +16,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -37,6 +41,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.isRuntimeShaderSupported
 import com.panwear.watch.ui.theme.Coral
 import com.panwear.watch.ui.theme.Lime
+import com.panwear.watch.ui.theme.LocalIsWatch
 import com.panwear.watch.ui.theme.Sky
 import com.panwear.watch.ui.theme.SurfaceHigh
 import kotlin.math.PI
@@ -137,6 +142,22 @@ val LocalGlassAmount = compositionLocalOf { 1f }
  * 顺序很关键——`layerBackdrop` 必须只挂在**背景**上，玻璃元素是它的兄弟节点。
  * 如果挂在包住玻璃的父节点上，玻璃会采样到自己，画面会糊成一团。
  */
+/**
+ * 内容视口：手表上就是原样全屏（零变化）；手机等非手表设备上把页面内容限制在
+ * 360dp 宽、顶部居中，避免手表布局在 400dp+ 的宽屏手机上被横向拉得很散。
+ * 背景图仍由外层 fillMaxSize 铺满整屏，两侧自然露出背景。
+ */
+@Composable
+private fun WatchViewport(content: @Composable () -> Unit) {
+    if (LocalIsWatch.current) {
+        content()
+        return
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = 360.dp).fillMaxHeight().fillMaxWidth()) { content() }
+    }
+}
+
 @Composable
 fun PanGlassScaffold(
     modifier: Modifier = Modifier,
@@ -144,7 +165,7 @@ fun PanGlassScaffold(
 ) {
     // 嵌套的脚手架（页面里再套一层）只铺内容，避免背景被重复画好几遍。
     if (LocalLiquidBackdrop.current != null) {
-        Box(modifier.fillMaxSize()) { content() }
+        Box(modifier.fillMaxSize()) { WatchViewport { content() } }
         return
     }
     val spec = LocalBgSpec.current
@@ -161,7 +182,7 @@ fun PanGlassScaffold(
         }
         Box(modifier.fillMaxSize()) {
             PanBackgroundCanvas(spec, bitmap, Modifier.fillMaxSize())
-            content()
+            WatchViewport { content() }
         }
         return
     }
@@ -192,7 +213,7 @@ fun PanGlassScaffold(
         //    它自己也会把同样的内容画到屏幕上（与①完全重合，看不出差别）。
         PanBackgroundCanvas(spec, bitmap, Modifier.fillMaxSize().layerBackdrop(backdrop))
         CompositionLocalProvider(LocalLiquidBackdrop provides backdrop) {
-            content()
+            WatchViewport { content() }
         }
     }
 }

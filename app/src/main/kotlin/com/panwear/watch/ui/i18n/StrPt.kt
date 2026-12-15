@@ -536,4 +536,5 @@ internal val PT: Map<String, String> = mapOf(
     "性能档位：{0}" to "Desempenho: {0}",
     "降低功耗可选档位：完整保留全部效果；均衡关闭最耗电的实时折射；省电再关掉模糊。选择会被记住。" to "Níveis para economizar: Completo mantém todos os efeitos; Equilibrado desliga a cara refração em tempo real; Economia também desliga o desfoque. Sua escolha é lembrada.",
     "开源仓库（GitHub）" to "Repositório de código aberto (GitHub)",
+    "连接更新服务器失败，请检查网络" to "Não foi possível conectar ao servidor de atualizações. Verifique sua rede",
 )

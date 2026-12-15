@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -14,6 +16,7 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.material3.Dialog
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.panwear.watch.ui.theme.LocalIsWatch
 
 /**
  * 弹层（Dialog / AlertDialog / OptionsMenu）的统一背景容器。
@@ -46,8 +49,17 @@ fun GlassDialogSurface(
     PanBackgroundCanvas(spec, bitmap, Modifier.fillMaxSize().layerBackdrop(dialogBackdrop))
 
     CompositionLocalProvider(LocalLiquidBackdrop provides dialogBackdrop) {
-        Box(Modifier.fillMaxSize()) {
-            content()
+        if (LocalIsWatch.current) {
+            Box(Modifier.fillMaxSize()) {
+                content()
+            }
+        } else {
+            // 手机：背景仍铺满整屏，弹层内容限宽 360dp 居中，避免菜单/弹窗横跨整块手机屏。
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = 360.dp).fillMaxHeight()) {
+                    content()
+                }
+            }
         }
     }
 }
@@ -81,11 +93,11 @@ fun GlassAlertDialog(
                 item { title() }
                 item { text() }
                 item {
-                    Box(Modifier.fillMaxWidth()) { confirmButton() }
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { confirmButton() }
                 }
                 if (dismissButton != null) {
                     item {
-                        Box(Modifier.fillMaxWidth()) { dismissButton() }
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { dismissButton() }
                     }
                 }
             }

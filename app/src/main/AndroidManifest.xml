@@ -16,7 +16,9 @@
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <!-- 文件管理改走 Shizuku 的 shell/root 身份，无需 MANAGE_EXTERNAL_STORAGE（Wear 无此设置项） -->
 
-    <uses-feature android:name="android.hardware.type.watch" android:required="true" />
+    <!-- required=false：允许在手机等非手表设备上安装运行（应用内已做设备判断：
+         非手表设备跳过 AOD 监听，界面按屏幕做布局适配）。 -->
+    <uses-feature android:name="android.hardware.type.watch" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="true" />
 
     <application

@@ -6,6 +6,20 @@
 
 ---
 
+## [2.4.54] - 2026-12-16
+
+> 当前正式版 · versionCode 274
+
+### 修复
+- **手机打开即闪退**：`AmbientLifecycleObserver` 依赖手表的 `com.google.android.wearable` 共享库，手机上注册后在生命周期回调抛 `IllegalStateException: Could not find wearable shared library classes`，且外层 `runCatching` 捕获不到异步回调异常。现在只在手表设备（`PackageManager.FEATURE_WATCH`）启用 AOD 监听；manifest 的 `android.hardware.type.watch` 改为 `required="false"`，手机可正常安装与启动。
+- **「检查更新」失败提示**：不再把原始英文异常直接塞进圆屏提示条（会把药丸撑成环形铺满整个表盘），改为本地化短提示「连接更新服务器失败，请检查网络」，原始异常写入 logcat。
+- `GlassAlertDialog` 的确认/取消按钮由左对齐改为居中。
+
+### 新增
+- **手机布局适配**：非手表设备隐藏手表时间与滚动条、内容避开系统状态栏与手势导航栏；页面内容限宽 360dp 居中；弹层/菜单限宽 360dp、提示条限宽 320dp；跳过「选择屏幕形状」引导弹窗。
+
+---
+
 ## [2.4.53] - 2026-12-15
 
 > 当前正式版 · versionCode 273

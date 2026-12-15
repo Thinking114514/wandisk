@@ -482,7 +482,10 @@ fun AboutScreen(
                                             }
                                         }
                                         .onFailure { e ->
-                                            RoundToast.show(e.message?.takeIf { it.isNotBlank() } ?: tx("检查更新失败"))
+                                            // 不要把原始异常文本直接丢给 RoundToast：超长英文会把圆屏药丸撑成环形铺满表盘；
+                                            // 用户只需要知道连接失败，原始异常写日志备查。
+                                            android.util.Log.w("UpdateChecker", "手动检查更新失败", e)
+                                            RoundToast.show(tx("连接更新服务器失败，请检查网络"))
                                         }
                                     checking = false
                                 }
