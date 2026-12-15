@@ -1,13 +1,19 @@
 package com.panwear.watch.ui.theme
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.material3.ScreenScaffold
+import com.panwear.watch.ui.components.GlassScrollIndicator
+import com.panwear.watch.ui.components.GlassTimeText
+import com.panwear.watch.ui.components.PanGlassScaffold
 
 /** 屏幕形状：圆屏 / 方屏。 */
 enum class ScreenShape(val label: String, val modeValue: String) {
@@ -41,6 +47,9 @@ private val SquarePadding = PaddingValues(horizontal = 10.dp, vertical = 20.dp)
 /**
  * 形状感知的 ScreenScaffold 包装：圆屏行为与原版完全一致；
  * 方屏改用更紧凑的 contentPadding，让 ScalingLazyColumn 铺满矩形屏。
+ *
+ * 顶部时间放回 ScreenScaffold 的 timeText slot，恢复原生滚动显隐；[GlassTimeText]
+ * 在液态玻璃开启时把原生底色换成液态玻璃弧带，关闭时保留原生底色。
  */
 @Composable
 fun PanScreenScaffold(
@@ -48,8 +57,17 @@ fun PanScreenScaffold(
     content: @Composable BoxScope.(PaddingValues) -> Unit,
 ) {
     val shape = LocalScreenShape.current
-    ScreenScaffold(scrollState = scrollState) { padding ->
-        content(if (shape == ScreenShape.SQUARE) SquarePadding else padding)
+    PanGlassScaffold {
+        Box(Modifier.fillMaxSize()) {
+            ScreenScaffold(
+                scrollState = scrollState,
+                modifier = Modifier.fillMaxSize(),
+                timeText = { GlassTimeText() },
+                scrollIndicator = { GlassScrollIndicator(scrollState) },
+            ) { padding ->
+                content(if (shape == ScreenShape.SQUARE) SquarePadding else padding)
+            }
+        }
     }
 }
 
@@ -61,7 +79,17 @@ fun PanScreenScaffold(
     content: @Composable BoxScope.(PaddingValues) -> Unit,
 ) {
     val shape = LocalScreenShape.current
-    ScreenScaffold(scrollState = scrollState, edgeButton = edgeButton) { padding ->
-        content(if (shape == ScreenShape.SQUARE) SquarePadding else padding)
+    PanGlassScaffold {
+        Box(Modifier.fillMaxSize()) {
+            ScreenScaffold(
+                scrollState = scrollState,
+                modifier = Modifier.fillMaxSize(),
+                edgeButton = edgeButton,
+                timeText = { GlassTimeText() },
+                scrollIndicator = { GlassScrollIndicator(scrollState) },
+            ) { padding ->
+                content(if (shape == ScreenShape.SQUARE) SquarePadding else padding)
+            }
+        }
     }
 }

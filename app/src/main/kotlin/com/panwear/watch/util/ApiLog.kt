@@ -1,6 +1,7 @@
 package com.panwear.watch.util
 
 import android.content.Context
+import com.panwear.watch.ui.i18n.tx
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -11,7 +12,7 @@ import javax.inject.Singleton
 
 /**
  * 轻量接口错误日志：写入 filesDir/api_log.txt，随诊断日志导出。
- * 专门记录接口层异常（HTTP 状态、errno、网络异常），用于远程定位"看着一样但实际不同"的接口故障。
+ * 专门记录接口层异常（HTTP 状态、errno、网络异常），用于远程定位看着一样但实际不同的接口故障。
  */
 @Singleton
 class ApiLog @Inject constructor(@ApplicationContext private val context: Context) {

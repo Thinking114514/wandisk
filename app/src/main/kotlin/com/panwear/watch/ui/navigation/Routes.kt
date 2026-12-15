@@ -22,6 +22,10 @@ object Routes {
     const val SETTINGS = "settings"
     const val ABOUT = "about"
     const val CAPACITY = "capacity"
+    const val HOME_EDITOR = "home_editor"
+    const val SHORTCUT_PICKER = "shortcut_picker"
+    const val IMAGE_PICKER = "image_picker"
+    const val BACKGROUND_EDITOR = "background_editor"
 
     fun browse(path: String) = "browse/" + Uri.encode(path)
     fun preview(fsId: Long, name: String, path: String, isDir: Boolean, cat: String, size: Long) =

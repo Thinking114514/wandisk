@@ -18,6 +18,7 @@ import kotlinx.coroutines.isActive
 import okio.Buffer
 import okio.buffer
 import java.io.RandomAccessFile
+import com.panwear.watch.ui.i18n.tx
 
 @HiltWorker
 class TransferWorker @AssistedInject constructor(
@@ -87,7 +88,7 @@ class TransferWorker @AssistedInject constructor(
         val link = if (isShareTask) {
             shareApi.resolveShareDownloadLink(task.remotePath)
         } else {
-            api.resolveDownload(task.remotePath.ifBlank { throw IllegalStateException("缺少文件路径") })
+            api.resolveDownload(task.remotePath.ifBlank { throw IllegalStateException(tx("缺少文件路径")) })
         }
         val file = java.io.File(task.localPath)
         file.parentFile?.mkdirs()
@@ -96,7 +97,7 @@ class TransferWorker @AssistedInject constructor(
         raf.seek(offset)
         setForegroundAsync(TransferNotifications.foregroundInfo(applicationContext, task.id, task.displayName, 0))
         val resp = if (isShareTask) shareApi.openDownload(link, offset) else api.openDownload(link, offset)
-        val body = resp.body ?: throw IllegalStateException("空响应")
+        val body = resp.body ?: throw IllegalStateException(tx("空响应"))
         // PCS 错误时返回 JSON（errno/msg）而非文件流，不能写进文件，否则得到损坏文件。
         // 注意：不能用 readUtf8(512)——短 JSON 不足 512 字节会抛 EOFException，把真实错误掩盖掉。
         val ctype = resp.header("Content-Type").orEmpty()
@@ -105,7 +106,7 @@ class TransferWorker @AssistedInject constructor(
             val preview = runCatching { body.string() }.getOrDefault("").take(300)
             body.close()
             apiLog.append("transfer", "下载错误体 name=${task.displayName} HTTP=${resp.code} body=$preview")
-            throw IllegalStateException("下载接口返回错误（HTTP ${resp.code} $ctype）：$preview")
+            throw IllegalStateException(tx("下载接口返回错误（HTTP {0} {1}）：{2}", resp.code, ctype, preview))
         }
         var bytes = offset
         body.source().use { src ->
@@ -136,7 +137,7 @@ class TransferWorker @AssistedInject constructor(
     }
 
     private suspend fun runUpload(task: com.panwear.watch.data.local.TransferEntity) {
-        val uri = task.sourceUri ?: throw IllegalStateException("缺少源文件")
+        val uri = task.sourceUri ?: throw IllegalStateException(tx("缺少源文件"))
         val resolver = applicationContext.contentResolver
         val settingMb = settings.settings.first().chunkSizeMb
         // 自动分片：百度 superfile2 要求每片 >= 4MB，自动模式统一用标准 4MB；手动值低于 4MB 也会抬到 4MB。
@@ -154,11 +155,11 @@ class TransferWorker @AssistedInject constructor(
                 if (read <= 0) break
                 md5s.add(TransferPlanner.md5Hex(buf.copyOf(read)))
             }
-        } ?: throw IllegalStateException("无法读取源文件")
+        } ?: throw IllegalStateException(tx("无法读取源文件"))
         apiLog.append("transfer", "MD5 完成 片数=${md5s.size} 首片=${md5s.firstOrNull()?.take(10)}")
 
         val pre = api.precreate(task.remotePath, total, md5s)
-        val uploadId = pre.uploadid ?: throw IllegalStateException("预上传未返回 uploadid")
+        val uploadId = pre.uploadid ?: throw IllegalStateException(tx("预上传未返回 uploadid"))
         apiLog.append("transfer", "precreate 成功 uploadid=$uploadId")
         // uploadid 绑定了特定 PCS 服务器，分片必须传到同一台，否则 31299 Invalid param size。
         val uploadBase = api.locateUploadServer(task.remotePath, uploadId)
@@ -189,7 +190,7 @@ class TransferWorker @AssistedInject constructor(
                 if (System.currentTimeMillis() - lastDbWrite < 100) continue
                 if (checkPaused(task.id)) return
             }
-        } ?: throw IllegalStateException("无法读取源文件")
+        } ?: throw IllegalStateException(tx("无法读取源文件"))
 
         api.commitUpload(task.remotePath, total, uploadId, md5s)
         apiLog.append("transfer", "commit 成功 上传完成 ${task.displayName}")

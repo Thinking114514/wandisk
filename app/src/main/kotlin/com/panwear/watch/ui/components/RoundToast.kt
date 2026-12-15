@@ -26,11 +26,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,9 +45,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
 import kotlin.math.PI
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -165,19 +175,47 @@ fun RoundToastHost() {
                 // 圆屏：贴着表盘下缘的弧形药丸，文字沿弧线排列。
                 CurvedRoundToast(visibleMsg.text)
             } else {
-                // 方屏：直条药丸。
+                // 方屏：直条药丸。开液态玻璃时走 Kyant0 真玻璃（圆角矩形可用 lens 折射）。
+                val pageBackdrop = CurrentPageBackdrop.value
+                val glass = LocalLiquidGlass.current && liquidGlassSupported && pageBackdrop != null
+                val density = LocalDensity.current
+                val shape = RoundedCornerShape(50)
+                val glassMod = if (glass && pageBackdrop != null) {
+                    val blurPx = with(density) { 6.dp.toPx() } * glassBlurScale.floatValue
+                    val refractionOn = glassRefractionEnabled()
+                    val blurOn = glassBlurEnabled()
+                    Modifier.drawBackdrop(
+                        backdrop = pageBackdrop,
+                        shape = { shape },
+                        effects = {
+                            vibrancy()
+                            if (blurOn) blur(blurPx)
+                            if (refractionOn) lens(
+                                with(density) { 14.dp.toPx() },
+                                with(density) { 26.dp.toPx() } * glassLensScale(),
+                            )
+                        },
+                        // 关掉库默认白色描边——正是它让提示发灰泛白。
+                        highlight = null,
+                        shadow = null,
+                        onDrawSurface = { drawRect(androidx.compose.ui.graphics.Color(0x2B0C0F13)) },
+                    )
+                } else {
+                    Modifier
+                        .background(SurfaceHigh, shape)
+                        .border(1.dp, Lime, shape)
+                }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                     Text(
                         visibleMsg.text,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = androidx.compose.ui.graphics.Color.White,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
-                            .padding(horizontal = 12.dp, vertical = 48.dp)
+                            .padding(horizontal = 18.dp, vertical = 52.dp)
                             .fillMaxWidth()
-                            .background(SurfaceHigh, RoundedCornerShape(50))
-                            .border(1.dp, Lime, RoundedCornerShape(50))
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .then(glassMod)
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
                     )
                 }
             }
@@ -198,90 +236,150 @@ fun RoundToastHost() {
  */
 @Composable
 private fun CurvedRoundToast(text: String) {
-    Canvas(Modifier.fillMaxSize()) {
-        // 基准必须用 Canvas 的像素尺寸（size.width），不能用 screenWidthDp——
-        // 后者是 dp（如 220），直接当像素用会让整条弧带和文字缩小到 ~46%。
-        val screenPx = minOf(size.width, size.height)
-        // 弧带尺寸按屏幕宽度等比缩放。字号为兼顾可读性做了放大：
-        // 基准 0.072w（旧值 0.058w 偏小），并设 0.058w 下限，长文本也不会缩到看不清。
-        val bandH = screenPx * 0.116f
-        val inset = screenPx * 0.030f
-        val baseFont = screenPx * 0.072f
-        val minFont = screenPx * 0.058f
-        val outlineW = screenPx * 0.004f
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        // 关键：Stroke 以路径圆为中心向两侧各扩 width/2，因此路径半径必须是
-        // 「弧带中线」= 屏幕半径 - 离屏边 - 带厚/2。若把路径画在外缘，弧带会
-        // 整体向外多扩 bandH/2、超出屏幕被裁，文字也会跟着骑到带外缘上。
-        val screenEdgeR = minOf(size.width, size.height) / 2f
-        val bandCenterR = screenEdgeR - inset - bandH / 2f // 弧带中线（绘制路径半径）
-        val oval = Offset(cx - bandCenterR, cy - bandCenterR)
-        val ovalSize = Size(bandCenterR * 2f, bandCenterR * 2f)
+    // 提示挂在 MainActivity 根层，但页面的背景图层已通过 CurrentPageBackdrop 全局镜像下来，
+    // 因此可以走 Kyant0 的 drawBackdrop 真采样背景（vibrancy + blur），不再是手工叠白边的假玻璃。
+    // 这样和上面的玻璃卡片同源，不会发灰泛白。
+    val pageBackdrop = CurrentPageBackdrop.value
+    val glass = LocalLiquidGlass.current && liquidGlassSupported && pageBackdrop != null
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        // 基准必须用像素尺寸（不能把 screenWidthDp 的 dp 当像素用，否则缩到 ~46%）。
+        val wPx = with(density) { maxWidth.toPx() }
+        val hPx = with(density) { maxHeight.toPx() }
+        val screenPx = minOf(wPx, hPx)
+        // 尺寸：带厚 0.092w、基准字号 0.056w。
+        val bandH = screenPx * 0.092f
+        val inset = screenPx * 0.026f
+        val baseFont = screenPx * 0.056f
+        val minFont = screenPx * 0.046f
+        val outlineW = screenPx * 0.0035f
+        val cx = wPx / 2f
+        val cy = hPx / 2f
+        val screenEdgeR = screenPx / 2f
+        // Stroke 以路径圆为中心向两侧各扩 width/2，路径半径取「弧带中线」。
+        val bandCenterR = screenEdgeR - inset - bandH / 2f
 
         // 文字测量与自适应缩字号（测量/绘制同一支画笔，杜绝宽度不一致）。
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = baseFont
-            letterSpacing = 0.02f
+        val paint = remember(text, baseFont) {
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                letterSpacing = 0.02f
+            }
         }
+        paint.textSize = baseFont
         var textW = paint.measureText(text)
-        // 弧跨上限放宽到 ~0.30 圆周（旧值 0.20）：短文本用足大字，
-        // 长文本先等比缩字号，但缩到 minFont 就停——宁可弧带稍长，
-        // 也不能把字缩到看不清。这条下限是本次「字太小」反馈的关键修复。
         val maxArc = 2f * PI.toFloat() * bandCenterR * 0.30f
         if (textW > maxArc && textW > 0f) {
-            val scaled = paint.textSize * (maxArc / textW)
-            paint.textSize = maxOf(scaled, minFont)
+            paint.textSize = maxOf(paint.textSize * (maxArc / textW), minFont)
             textW = paint.measureText(text)
         }
-        val degPerDp = 180f / PI.toFloat() / bandCenterR // 每像素弧长对应的圆心角（度）
+        val degPerDp = 180f / PI.toFloat() / bandCenterR
         val textSweep = textW * degPerDp
-        val padSweep = (screenPx * 0.055f) * degPerDp // 两端各留圆头余量
+        val padSweep = (screenPx * 0.040f) * degPerDp
         val bandSweep = textSweep + padSweep * 2f
+        val startAngle = 90f - bandSweep / 2f
 
-        // 弧带：圆头（StrokeCap.Round），居中于表盘正下方（90°）。
-        // 先画描边层（中性灰细线，与参考图一致），再用带色收窄填充，留下内外两圈细描边。
-        val outlineColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.22f)
-        drawArc(
-            color = outlineColor,
-            startAngle = 90f - bandSweep / 2f,
-            sweepAngle = bandSweep,
-            useCenter = false,
-            topLeft = oval,
-            size = ovalSize,
-            style = Stroke(width = bandH, cap = StrokeCap.Round),
-        )
-        drawArc(
-            color = SurfaceHigh,
-            startAngle = 90f - bandSweep / 2f,
-            sweepAngle = bandSweep,
-            useCenter = false,
-            topLeft = oval,
-            size = ovalSize,
-            style = Stroke(width = bandH - outlineW * 2f, cap = StrokeCap.Round),
-        )
-
-        // 文字沿弧：墨迹中心对准弧带中线 bandCenterR。
-        // 墨迹纵向范围 = [baseline+ascent, baseline+descent]（ascent 朝圆心为负），
-        // 墨迹中心半径 = pathR + descent - glyphH/2，令其 = bandCenterR：
-        // pathR = bandCenterR - descent + glyphH/2。
-        // 从左下角逆时针经正下方扫到右下角 → 文字左→右可读、字头朝向圆心（与参考图一致）。
-        drawIntoCanvas { canvas ->
-            val ascent = paint.fontMetrics.ascent
-            val descent = paint.fontMetrics.descent
-            val glyphH = descent - ascent
-            val textPathR = bandCenterR - descent + glyphH / 2f
-            val path = android.graphics.Path().apply {
-                addArc(
-                    android.graphics.RectF(cx - textPathR, cy - textPathR, cx + textPathR, cy + textPathR),
-                    90f + textSweep / 2f, -textSweep,
-                )
+        // 弧带填充 Shape：把「圆头描边弧」用 Paint.getFillPath 转成精确填充路径，
+        // 供 drawBackdrop 裁剪。这样玻璃底和文字沿的是同一条弧，永远贴合。
+        val bandShape = remember(cx, cy, bandCenterR, bandH, startAngle, bandSweep) {
+            GenericShape { _: Size, _: LayoutDirection ->
+                val stroke = android.graphics.Path().apply {
+                    addArc(
+                        android.graphics.RectF(cx - bandCenterR, cy - bandCenterR, cx + bandCenterR, cy + bandCenterR),
+                        startAngle, bandSweep,
+                    )
+                }
+                val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeWidth = bandH
+                    strokeCap = android.graphics.Paint.Cap.ROUND
+                }
+                val filled = android.graphics.Path()
+                p.getFillPath(stroke, filled)
+                addPath(filled.asComposePath())
             }
-            val pathLen = textPathR * Math.toRadians(textSweep.toDouble()).toFloat()
-            canvas.nativeCanvas.drawTextOnPath(
-                text, path, ((pathLen - textW) / 2f).coerceAtLeast(0f), 0f, paint,
-            )
+        }
+
+        // 玻璃底 / 实心底 + 文字，全屏叠放。
+        Box(Modifier.fillMaxSize()) {
+            if (glass && pageBackdrop != null) {
+                // 真玻璃：Kyant0 采样页面背景。vibrancy 增艳 + blur 磨砂 + arcLens 折射。
+                // 库的 lens 只对圆角矩形算 SDF，弧带用会抛异常，所以这里用同包的 arcLens
+                // （圆环扇区 SDF，与 lens 同源），把背后画面沿弧带边缘掰弯——这就是「折射」。
+                // blur 半径读 glassBlurScale（Snapshot），跟随设置里的「玻璃模糊」滑块。
+                val blurPx = with(density) { 6.dp.toPx() } * glassBlurScale.floatValue
+                val lensH = with(density) { 16.dp.toPx() }
+                val lensA = with(density) { 34.dp.toPx() } * glassLensScale()
+                val refractionOn = glassRefractionEnabled()
+                val blurOn = glassBlurEnabled()
+                Box(
+                    Modifier.fillMaxSize().drawBackdrop(
+                        backdrop = pageBackdrop,
+                        shape = { bandShape },
+                        effects = {
+                            vibrancy()
+                            if (blurOn) blur(blurPx)
+                            if (refractionOn) arcLens(
+                                centerX = cx,
+                                centerY = cy,
+                                radius = bandCenterR,
+                                halfBand = bandH / 2f,
+                                startAngleRad = Math.toRadians(startAngle.toDouble()).toFloat(),
+                                endAngleRad = Math.toRadians((startAngle + bandSweep).toDouble()).toFloat(),
+                                refractionHeight = lensH,
+                                refractionAmount = lensA,
+                            )
+                        },
+                        // 库默认白色描边会在这里又糊一道白边（正是泛白的来源），关掉。
+                        highlight = null,
+                        shadow = null,
+                        onDrawSurface = {
+                            // 极淡深色垫底，保证白字在浅色壁纸上也读得清；不用白描边。
+                            drawRect(androidx.compose.ui.graphics.Color(0x2B0C0F13))
+                        },
+                    )
+                )
+            } else {
+                // 关玻璃 / 无背景层：退回原来的实心药丸 + 细描边（用 Canvas 画）。
+                Canvas(Modifier.fillMaxSize()) {
+                    val oval = Offset(cx - bandCenterR, cy - bandCenterR)
+                    val ovalSize = Size(bandCenterR * 2f, bandCenterR * 2f)
+                    drawArc(
+                        color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.22f),
+                        startAngle = startAngle, sweepAngle = bandSweep, useCenter = false,
+                        topLeft = oval, size = ovalSize,
+                        style = Stroke(width = bandH, cap = StrokeCap.Round),
+                    )
+                    drawArc(
+                        color = SurfaceHigh,
+                        startAngle = startAngle, sweepAngle = bandSweep, useCenter = false,
+                        topLeft = oval, size = ovalSize,
+                        style = Stroke(width = bandH - outlineW * 2f, cap = StrokeCap.Round),
+                    )
+                }
+            }
+
+            // 文字沿弧，叠在玻璃/实心底之上。
+            // 墨迹中心对准弧带中线 bandCenterR；从左下逆时针经正下方扫到右下，文字左→右可读。
+            Canvas(Modifier.fillMaxSize()) {
+                drawIntoCanvas { canvas ->
+                    val ascent = paint.fontMetrics.ascent
+                    val descent = paint.fontMetrics.descent
+                    val glyphH = descent - ascent
+                    val textPathR = bandCenterR - descent + glyphH / 2f
+                    val path = android.graphics.Path().apply {
+                        addArc(
+                            android.graphics.RectF(cx - textPathR, cy - textPathR, cx + textPathR, cy + textPathR),
+                            90f + textSweep / 2f, -textSweep,
+                        )
+                    }
+                    val pathLen = textPathR * Math.toRadians(textSweep.toDouble()).toFloat()
+                    canvas.nativeCanvas.drawTextOnPath(
+                        text, path, ((pathLen - textW) / 2f).coerceAtLeast(0f), 0f, paint,
+                    )
+                }
+            }
         }
     }
 }
@@ -296,13 +394,15 @@ fun RoundToastCard(onDismiss: () -> Unit, content: @Composable ColumnScope.() ->
         Box(Modifier.fillMaxSize()) {
             // 背景蒙层：点外部关闭
             Box(Modifier.fillMaxSize().clickable(onClick = onDismiss))
+            val cardShape = RoundedCornerShape(28.dp)
+            val glass = rememberControlGlass(cardShape, solid = SurfaceHigh)
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 40.dp)
-                    .background(SurfaceHigh, RoundedCornerShape(28.dp))
-                    .border(1.dp, Lime, RoundedCornerShape(28.dp))
+                    .then(glass)
+                    .border(1.dp, Lime, cardShape)
                     .padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 content = content,

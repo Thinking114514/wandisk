@@ -1,6 +1,7 @@
 package com.panwear.watch.ui.screens
 
 import com.panwear.watch.R
+import com.panwear.watch.ui.i18n.tx
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,7 +22,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material3.AlertDialog
+import com.panwear.watch.ui.components.GlassAlertDialog
 import com.panwear.watch.ui.components.JellyButton as Button
 import androidx.wear.compose.material3.MaterialTheme
 import com.panwear.watch.ui.theme.PanScreenScaffold
@@ -50,8 +51,8 @@ fun TrashScreen(
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("回收站", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.weight(1f))
-                    PanChip("刷新", iconRes = R.drawable.ic_win11_refresh) { vm.load() }
+                    Text(tx("回收站"), style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.weight(1f))
+                    PanChip(tx("刷新"), iconRes = R.drawable.ic_win11_refresh) { vm.load() }
                 }
             }
             if (state.selection.isNotEmpty()) {
@@ -61,15 +62,15 @@ fun TrashScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        PanChip("恢复已选", iconRes = R.drawable.ic_win11_check, selected = true) { vm.restoreSelected() }
-                        PanChip("彻底删除", iconRes = R.drawable.ic_win11_delete) { confirmPurge = true }
-                        PanChip("取消", iconRes = R.drawable.ic_win11_close) { state.selection.forEach { vm.toggleSelect(it) } }
+                        PanChip(tx("恢复已选"), iconRes = R.drawable.ic_win11_check, selected = true) { vm.restoreSelected() }
+                        PanChip(tx("彻底删除"), iconRes = R.drawable.ic_win11_delete) { confirmPurge = true }
+                        PanChip(tx("取消"), iconRes = R.drawable.ic_win11_close) { state.selection.forEach { vm.toggleSelect(it) } }
                     }
                 }
             }
             when {
                 state.isLoading && state.items.isEmpty() -> item { LoadingState() }
-                state.items.isEmpty() -> item { EmptyState("回收站为空") }
+                state.items.isEmpty() -> item { EmptyState(tx("回收站为空")) }
                 else -> items(state.items.size, key = { state.items[it].fsId }) { i ->
                     val it = state.items[i]
                     PanListItem(item = it, selected = it.fsId in state.selection, onClick = { vm.toggleSelect(it.fsId) }, onLongClick = { vm.toggleSelect(it.fsId) }, modifier = Modifier.padding(horizontal = 6.dp))
@@ -79,12 +80,12 @@ fun TrashScreen(
     }
 
     if (confirmPurge) {
-        AlertDialog(
+        GlassAlertDialog(
             visible = true,
             onDismissRequest = { confirmPurge = false },
-            confirmButton = { Button(onClick = { confirmPurge = false; vm.purgeSelected() }, modifier = Modifier.iosPress()) { Text("彻底删除") } },
-            title = { Text("不可恢复") },
-            text = { Text("确认彻底删除 ${state.selection.size} 项？") },
+            confirmButton = { Button(onClick = { confirmPurge = false; vm.purgeSelected() }, modifier = Modifier.iosPress()) { Text(tx("彻底删除")) } },
+            title = { Text(tx("不可恢复")) },
+            text = { Text(tx("确认彻底删除 {0} 项？", state.selection.size)) },
         )
     }
 }

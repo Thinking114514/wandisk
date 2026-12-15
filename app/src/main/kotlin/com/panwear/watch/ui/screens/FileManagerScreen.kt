@@ -1,6 +1,7 @@
 package com.panwear.watch.ui.screens
 
 import com.panwear.watch.R
+import com.panwear.watch.ui.i18n.tx
 
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Column
@@ -18,13 +19,14 @@ import androidx.compose.runtime.setValue
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material3.AlertDialog
+import com.panwear.watch.ui.components.GlassAlertDialog
 import com.panwear.watch.ui.components.JellyButton as Button
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
@@ -46,6 +48,7 @@ import com.panwear.watch.util.formatBytes
 import com.panwear.watch.shizuku.ShizukuManager
 import com.panwear.watch.ui.components.Win11FileIcon
 import com.panwear.watch.ui.components.LocalFileThumb
+import com.panwear.watch.ui.components.rememberControlGlass
 import com.panwear.watch.util.categoryFor
 import androidx.compose.foundation.layout.size
 
@@ -70,7 +73,7 @@ fun FileManagerScreen(
     LaunchedEffect(Unit) { vm.open(FileManagerViewModel.INTERNAL_ROOT) }
     LaunchedEffect(state.message) {
         if (state.message != null) {
-            if (state.message!!.startsWith("已加入上传")) onUploaded()
+            if (state.message!!.startsWith(tx("已加入上传"))) onUploaded()
             vm.consumeMessage()
         }
     }
@@ -79,28 +82,28 @@ fun FileManagerScreen(
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("文件管理（手表本地）", style = MaterialTheme.typography.titleLarge, color = Lime, maxLines = 1)
-                    Text("点文件传到网盘 · 看网盘文件请回浏览页", style = MaterialTheme.typography.labelSmall, color = Sky, maxLines = 1)
+                    Text(tx("文件管理（手表本地）"), style = MaterialTheme.typography.titleLarge, color = Lime, maxLines = 1)
+                    Text(tx("点文件传到网盘 · 看网盘文件请回浏览页"), style = MaterialTheme.typography.labelSmall, color = Sky, maxLines = 1)
                     Text(state.path, style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
                 }
             }
             item {
                 Row(Modifier.fillMaxWidth()) {
-                    PanChip("上级", iconRes = R.drawable.ic_win11_up, modifier = Modifier.weight(1f)) { vm.parent() }
+                    PanChip(tx("上级"), iconRes = R.drawable.ic_win11_up, modifier = Modifier.weight(1f)) { vm.parent() }
                     Spacer(Modifier.width(8.dp))
-                    PanChip("刷新", iconRes = R.drawable.ic_win11_refresh, modifier = Modifier.weight(1f)) { vm.refresh() }
+                    PanChip(tx("刷新"), iconRes = R.drawable.ic_win11_refresh, modifier = Modifier.weight(1f)) { vm.refresh() }
                 }
             }
             // 全盘导航：已连上 Shizuku 时提供「根目录」快捷键；未连上时给「重试全盘」入口。
             item {
                 Row(Modifier.fillMaxWidth()) {
                     if (state.fullDisk) {
-                        PanChip("根目录 /", iconRes = R.drawable.ic_win11_folder, modifier = Modifier.weight(1f)) {
+                        PanChip(tx("根目录 /"), iconRes = R.drawable.ic_win11_folder, modifier = Modifier.weight(1f)) {
                             vm.open(FileManagerViewModel.INTERNAL_ROOT)
                         }
                     } else {
-                        PanChip("重试全盘", iconRes = R.drawable.ic_win11_refresh, modifier = Modifier.weight(1f)) { vm.retryFullDisk() }
+                        PanChip(tx("重试全盘"), iconRes = R.drawable.ic_win11_refresh, modifier = Modifier.weight(1f)) { vm.retryFullDisk() }
                     }
                 }
             }
@@ -108,7 +111,7 @@ fun FileManagerScreen(
             if (!state.shizuku.granted) {
                 item {
                     PanChip(
-                        if (state.shizuku.available) "授予 Shizuku 权限" else "未检测到 Shizuku",
+                        if (state.shizuku.available) tx("授予 Shizuku 权限") else tx("未检测到 Shizuku"),
                         iconRes = R.drawable.ic_win11_shield,
                         selected = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -122,9 +125,9 @@ fun FileManagerScreen(
                 item {
                     Text(
                         if (state.shizuku.available)
-                            "授予后可浏览手表全盘文件并上传；未授权仅能访问应用自身目录。"
+                            tx("授予后可浏览手表全盘文件并上传；未授权仅能访问应用自身目录。")
                         else
-                            "请先在手表安装并启动 Shizuku（或 Magisk 的 Sui 模块），再回来授予权限。",
+                            tx("请先在手表安装并启动 Shizuku（或 Magisk 的 Sui 模块），再回来授予权限。"),
                         style = MaterialTheme.typography.labelSmall, color = Coral,
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
@@ -133,14 +136,14 @@ fun FileManagerScreen(
                 item {
                     if (state.fullDisk && state.shizuku.bound) {
                         Text(
-                            "Shizuku 全盘已连接（UID ${state.shizuku.uid}，${if (state.shizuku.uid == 0) "root" else "shell"}）",
+                            tx("Shizuku 全盘已连接（UID {0}，{1}）", state.shizuku.uid, if (state.shizuku.uid == 0) "root" else "shell"),
                             style = MaterialTheme.typography.labelSmall, color = Sky,
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
                     } else {
                         // granted=true 但 bound=false：服务没连上，不能谎称「可浏览全盘」。
                         Text(
-                            "Shizuku 已授权，但全盘服务未连接（UID -1）。当前仅列出应用私有目录，请点「重试全盘」。",
+                            tx("Shizuku 已授权，但全盘服务未连接（UID -1）。当前仅列出应用私有目录，请点「重试全盘」。"),
                             style = MaterialTheme.typography.labelSmall, color = Coral,
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
@@ -148,8 +151,8 @@ fun FileManagerScreen(
                 }
             }
             when {
-                state.isLoading && state.entries.isEmpty() -> item { LoadingState("正在读取目录…") }
-                state.entries.isEmpty() -> item { EmptyState("目录为空或无访问权限") }
+                state.isLoading && state.entries.isEmpty() -> item { LoadingState(tx("正在读取目录…")) }
+                state.entries.isEmpty() -> item { EmptyState(tx("目录为空或无访问权限")) }
                 else -> {
                     items(state.entries.size, key = { state.entries[it].path }) { i ->
                         val entry = state.entries[i]
@@ -171,28 +174,28 @@ fun FileManagerScreen(
         visible = actionTarget != null,
         title = actionTarget?.name ?: "",
         options = listOf(
-            "上传到网盘" to { actionTarget?.let { vm.upload(it) } },
-            "删除文件" to { actionTarget?.let { pendingDelete = it } },
-            "取消" to {},
+            tx("上传到网盘") to { actionTarget?.let { vm.upload(it) } },
+            tx("删除文件") to { actionTarget?.let { pendingDelete = it } },
+            tx("取消") to {},
         ),
         onDismiss = { actionTarget = null },
     )
 
     if (pendingDelete != null) {
-        AlertDialog(
+        GlassAlertDialog(
             visible = true,
             onDismissRequest = { pendingDelete = null },
-            title = { Text("删除文件") },
-            text = { Text("确认删除「${pendingDelete?.name}」？此操作不可撤销。") },
+            title = { Text(tx("删除文件")) },
+            text = { Text(tx("确认删除「{0}」？此操作不可撤销。", pendingDelete?.name)) },
             confirmButton = {
                 Button(modifier = Modifier.iosPress(), onClick = {
                     val f = pendingDelete
                     pendingDelete = null
                     if (f != null) vm.delete(f)
-                }) { Text("删除") }
+                }) { Text(tx("删除")) }
             },
             dismissButton = {
-                Button(onClick = { pendingDelete = null }, modifier = Modifier.iosPress()) { Text("取消") }
+                Button(onClick = { pendingDelete = null }, modifier = Modifier.iosPress()) { Text(tx("取消")) }
             },
         )
     }
@@ -200,12 +203,18 @@ fun FileManagerScreen(
 
 @Composable
 private fun FsRow(entry: FsEntry, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val cardShape = CardDefaults.shape
     Card(
         onClick = onClick,
         onLongClick = onLongClick,
         enabled = entry.isDir || entry.canRead,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).iosPress(pressedScale = 0.96f),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp)
+            .iosPress(pressedScale = 0.96f)
+            .then(rememberControlGlass(cardShape, solid = MaterialTheme.colorScheme.surfaceContainer)),
+        shape = cardShape,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
             LocalFileThumb(entry.path, entry.name, entry.isDir, Modifier.size(30.dp))
@@ -213,7 +222,7 @@ private fun FsRow(entry: FsEntry, onClick: () -> Unit, onLongClick: () -> Unit) 
             Column(Modifier.weight(1f)) {
                 Text(entry.name, style = MaterialTheme.typography.titleMedium, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
-                Text(if (entry.isDir) "文件夹" else formatBytes(entry.size),
+                Text(if (entry.isDir) tx("文件夹") else formatBytes(entry.size),
                     style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1)
             }
         }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
+import com.panwear.watch.ui.i18n.tx
 
 @HiltAndroidApp
 class PanWearApplication : Application(), Configuration.Provider, ImageLoaderFactory {
@@ -111,12 +112,12 @@ class PanWearApplication : Application(), Configuration.Provider, ImageLoaderFac
     private fun notifyCrash(stack: String) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_CRASH, "崩溃上报", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(CHANNEL_CRASH, tx("崩溃上报"), NotificationManager.IMPORTANCE_HIGH)
         )
-        val head = stack.lineSequence().firstOrNull { it.isNotBlank() } ?: "未知崩溃"
+        val head = stack.lineSequence().firstOrNull { it.isNotBlank() } ?: tx("未知崩溃")
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_CRASH)
             .setSmallIcon(android.R.drawable.stat_notify_error)
-            .setContentTitle("腕盘发生崩溃")
+            .setContentTitle(tx("腕盘发生崩溃"))
             .setContentText(head.take(120))
             .setStyle(NotificationCompat.BigTextStyle().bigText(head + "\n\n" + stack.take(600)))
             .setAutoCancel(true)

@@ -30,6 +30,7 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.panwear.watch.ui.i18n.tx
 
 /**
  * 免登录访问「别人分享的链接」：输入 pan.baidu.com/s/1xxx?pwd=xxxx 即可浏览与下载。
@@ -110,7 +111,7 @@ class BaiduShareGuestApi @Inject constructor(
         val keyRe = Regex("""(?:pan\.baidu\.com/(?:s/|share/init\?surl=))1?([A-Za-z0-9_-]{4,32})""")
         val key = keyRe.find(text)?.groupValues?.get(1)
             ?: text.takeIf { Regex("""^[A-Za-z0-9_-]{4,32}$""").matches(it) && !it.startsWith("pan.") }
-            ?: throw IllegalArgumentException("没识别出分享链接，请粘贴完整的 pan.baidu.com/s/1… 链接")
+            ?: throw IllegalArgumentException(tx("没识别出分享链接，请粘贴完整的 pan.baidu.com/s/1… 链接"))
         val pwd = Regex("""pwd[=：:\s]*([A-Za-z0-9]{4})""").find(text)?.groupValues?.get(1)
             ?: Regex("""[码密][\s:：]*([A-Za-z0-9]{4})""").find(text)?.groupValues?.get(1)
         return key to pwd
@@ -170,10 +171,10 @@ class BaiduShareGuestApi @Inject constructor(
     }
 
     private fun verifyError(errno: Int): IOException = when (errno) {
-        -9, -12, -105, 200025 -> IOException("提取码不对，请重新输入")
-        -62, -20, 9019 -> IOException("百度风控：请在手机浏览器打开该分享并手动下载/转存一次完成安全验证后再试")
-        105 -> IOException("分享链接不存在或已失效")
-        else -> IOException("提取码校验失败（errno=$errno）")
+        -9, -12, -105, 200025 -> IOException(tx("提取码不对，请重新输入"))
+        -62, -20, 9019 -> IOException(tx("百度风控：请在手机浏览器打开该分享并手动下载/转存一次完成安全验证后再试"))
+        105 -> IOException(tx("分享链接不存在或已失效"))
+        else -> IOException(tx("提取码校验失败（errno={0}）", errno))
     }
 
     /** 确保会话可用：私密分享且无 BDCLND 时先访问分享页再 verify，返回 randsk。 */
@@ -347,7 +348,7 @@ class BaiduShareGuestApi @Inject constructor(
             val data = obj["data"] as? JsonObject ?: obj
             val sign = data["sign"]?.jsonPrimitive?.contentOrNull.orEmpty()
             val ts = data["timestamp"]?.jsonPrimitive?.longOrNull ?: (System.currentTimeMillis() / 1000)
-            if (sign.isBlank()) throw IOException("下载签名为空，无法解析分享下载")
+            if (sign.isBlank()) throw IOException(tx("下载签名为空，无法解析分享下载"))
             apiLog.append("share/tplconfig", "key=$key sign=${sign.take(8)}… ts=$ts")
             sign to ts
         }
@@ -408,14 +409,14 @@ class BaiduShareGuestApi @Inject constructor(
     }
 
     /**
-     * 转存降级通道（BaiduPCS-Go 配方）：
-     * sharedownload 被账号风控挡住时，把分享文件转存到自己网盘（/来自分享/），
-     * 再通过登录账号的 filemetas 拿 dlink —— 该通道已验证可用。
+     * 转存核心（BaiduPCS-Go 配方）：把分享文件转存到自己网盘（/来自分享/），返回网盘 fs_id。
+     * 供两条链路共用：① 下载被账号风控(9019)挡住时的降级（[transferFallback]）；
+     * ② 用户在「打开分享」页主动点「转存到网盘」（[transferToNetdisk]）。
      * 关键点：body 参数名是 fsidlist（不是 fid_list），query 带 bdstoken，
      * 不发 sekey（靠 verify 后的 BDCLND Cookie），STOKEN 必须新鲜（24h 时效）。
-     * errno=2「文件已存在」不是失败：文件此前已转存成功，直接去网盘定位原文件拿 dlink。
+     * errno=2「文件已存在」不是失败：文件此前已转存成功，直接去网盘定位原文件。
      */
-    private suspend fun transferFallback(session: Session, fsId: Long, fileName: String = ""): String = withContext(Dispatchers.IO) {
+    private suspend fun transferCore(session: Session, fsId: Long, fileName: String): Long = withContext(Dispatchers.IO) {
         if (session.pwd.isNotBlank()) ensureSession(session.surlKey, session.pwd)
 
         // 1. 分享页拿 bdstoken（UA=netdisk 放行，参考 BaiduPCS-Go #534）
@@ -428,7 +429,7 @@ class BaiduShareGuestApi @Inject constructor(
         ).execute().use { it.body?.string().orEmpty() }
         val bdstoken = extractBdstoken(pageBody)
         if (bdstoken.isBlank()) {
-            throw IOException("转存失败：无法从分享页获取凭证（STOKEN 可能已过期，请重新登录）")
+            throw IOException(tx("转存失败：无法从分享页获取凭证（STOKEN 可能已过期，请重新登录）"))
         }
         apiLog.append("share/transfer", "bdstoken=${bdstoken.take(8)}…")
 
@@ -465,8 +466,8 @@ class BaiduShareGuestApi @Inject constructor(
                     apiLog.append("share/transfer", "errno=$errno body=${body.take(160)}")
                     throw IOException(
                         when (errno) {
-                            12 -> "转存失败：目标目录文件数超限或同名冲突"
-                            else -> "转存失败(errno=$errno)：${body.take(100)}"
+                            12 -> tx("转存失败：目标目录文件数超限或同名冲突")
+                            else -> tx("转存失败(errno={0})：{1}", errno, body.take(100))
                         }
                     )
                 }
@@ -498,13 +499,36 @@ class BaiduShareGuestApi @Inject constructor(
                     }
                     val (errno2, toFsId2) = doTransfer(uniqueDir)
                     if (errno2 == 0 && toFsId2 != 0L) toFsId2
-                    else throw IOException("转存失败：目标文件已存在但无法定位，请到网盘「来自分享」目录手动确认")
+                    else throw IOException(tx("转存失败：目标文件已存在但无法定位，请到网盘「来自分享」目录手动确认"))
                 }
             }
-            else -> throw IOException("转存失败：响应未返回新文件 id")
+            else -> throw IOException(tx("转存失败：响应未返回新文件 id"))
         }
+        toFsId
+    }
 
-        // 4. 登录账号 filemetas 拿 dlink（自己的文件，已验证可用）
+    /**
+     * 风控降级专用：转存到自己网盘后，用登录账号 filemetas 拿 dlink 继续下载。
+     * 保留原有 resolveDlink 的 9019 降级行为，不受主动转存改动影响。
+     */
+    private suspend fun transferFallback(session: Session, fsId: Long, fileName: String = ""): String = withContext(Dispatchers.IO) {
+        val toFsId = transferCore(session, fsId, fileName)
+        dlinkOfTransferred(toFsId)
+    }
+
+    /**
+     * 用户主动转存（「打开分享」页菜单）：把分享文件/目录保存到自己网盘的 /来自分享 目录。
+     * 与下载链路解耦——只做转存，不换 dlink。需要已登录（cookie），未登录时拿不到 bdstoken
+     * 会抛明确错误。返回目标目录路径供提示。
+     */
+    suspend fun transferToNetdisk(session: Session, fsId: Long, fileName: String = ""): String = withContext(Dispatchers.IO) {
+        runCatching { seedAccountCookies() }
+        transferCore(session, fsId, fileName)
+        TRANSFER_DIR
+    }
+
+    /** 已转存到自家网盘的文件，用登录账号 filemetas 拿 dlink（自己的文件，已验证可用）。 */
+    private suspend fun dlinkOfTransferred(toFsId: Long): String = withContext(Dispatchers.IO) {
         val metaReq = Request.Builder()
             .url("https://pan.baidu.com/api/filemetas?fsids=%5B$toFsId%5D&dlink=1&app_id=250528")
             .get().header("User-Agent", BaiduConstants.UA_NETDISK)
@@ -517,7 +541,7 @@ class BaiduShareGuestApi @Inject constructor(
                 ?.get("dlink")?.jsonPrimitive?.contentOrNull
             if (metaErrno != 0 || dlink.isNullOrBlank()) {
                 apiLog.append("share/filemetas", "errno=$metaErrno body=${body.take(160)}")
-                throw IOException("转存成功但获取下载链接失败(errno=$metaErrno)")
+                throw IOException(tx("转存成功但获取下载链接失败(errno={0})", metaErrno))
             }
             apiLog.append("share/filemetas", "toFsId=$toFsId dlink=${dlink.take(100)}")
             dlink
@@ -616,7 +640,7 @@ class BaiduShareGuestApi @Inject constructor(
             seckey = params["seckey"].orEmpty(),
         )
         val fsId = params["fsid"]?.toLongOrNull() ?: 0L
-        if (session.surlKey.isBlank() || fsId == 0L) throw IOException("分享下载任务参数缺失")
+        if (session.surlKey.isBlank() || fsId == 0L) throw IOException(tx("分享下载任务参数缺失"))
         return resolveDlink(session, fsId, params["name"].orEmpty())
     }
 
@@ -647,11 +671,11 @@ class BaiduShareGuestApi @Inject constructor(
     private fun shareError(errno: Int, pwd: String, body: String): IOException {
         apiLog.append("share", "errno=$errno hasPwd=${pwd.isNotBlank()} body=${body.take(200)}")
         val hint = when (errno) {
-            -9 -> if (pwd.isBlank()) "该分享需要提取码" else "提取码不对，或链接已失效"
-            -20, 9019 -> "百度风控(9019)：请在手机浏览器打开该分享并手动下载/转存一次，完成安全验证后再试"
-            2 -> "链接格式不对（检查是否缺 1 前缀/提取码是否正确）"
-            105, -105 -> "分享链接已失效或已被取消"
-            else -> "分享访问失败（errno=$errno）"
+            -9 -> if (pwd.isBlank()) tx("该分享需要提取码") else tx("提取码不对，或链接已失效")
+            -20, 9019 -> tx("百度风控(9019)：请在手机浏览器打开该分享并手动下载/转存一次，完成安全验证后再试")
+            2 -> tx("链接格式不对（检查是否缺 1 前缀/提取码是否正确）")
+            105, -105 -> tx("分享链接已失效或已被取消")
+            else -> tx("分享访问失败（errno={0}）", errno)
         }
         return IOException(hint)
     }

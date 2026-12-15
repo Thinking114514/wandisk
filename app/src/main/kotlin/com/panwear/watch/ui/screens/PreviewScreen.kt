@@ -1,6 +1,7 @@
 package com.panwear.watch.ui.screens
 
 import com.panwear.watch.R
+import com.panwear.watch.ui.i18n.tx
 
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
@@ -47,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.MaterialTheme
+import com.panwear.watch.ui.components.rememberControlGlass
 import com.panwear.watch.ui.theme.PanScreenScaffold
 import androidx.wear.compose.material3.Text
 import coil.compose.AsyncImage
@@ -137,12 +139,12 @@ fun PreviewScreen(
                         )
                     }
                     if (state.archiveEntries.orEmpty().size > 30) {
-                        item { Text("…还有 ${state.archiveEntries.orEmpty().size - 30} 项", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(horizontal = 12.dp)) }
+                        item { Text(tx("…还有 {0} 项", state.archiveEntries.orEmpty().size - 30), style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(horizontal = 12.dp)) }
                     }
-                    if (state.isLoading) item { LoadingState("正在读取压缩包内容…") }
-                    if (state.error != null && state.archiveEntries == null) item { ErrorState(state.error?.message ?: "读取失败", onRetry = null) }
+                    if (state.isLoading) item { LoadingState(tx("正在读取压缩包内容…")) }
+                    if (state.error != null && state.archiveEntries == null) item { ErrorState(state.error?.message ?: tx("读取失败"), onRetry = null) }
                     if (!state.isLoading && state.error == null && state.archiveEntries.orEmpty().isEmpty()) {
-                        item { Text("压缩包内没有可列出的文件，或该格式不支持在线浏览", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(horizontal = 12.dp)) }
+                        item { Text(tx("压缩包内没有可列出的文件，或该格式不支持在线浏览"), style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(horizontal = 12.dp)) }
                     }
                 }
                 item.category == PanCategory.DOCUMENT && !isPreviewableText(item) -> item {
@@ -150,11 +152,11 @@ fun PreviewScreen(
                 }
                 item.category == PanCategory.IMAGE -> item { ImagePreview(state) }
                 item.category == PanCategory.VIDEO -> item {
-                    UnsupportedPane("视频", "手表端暂不支持在线播放，可下载后用本地播放器打开", onDownload = { vm.download(item); onDownloaded() })
+                    UnsupportedPane(tx("视频"), tx("手表端暂不支持在线播放，可下载后用本地播放器打开"), onDownload = { vm.download(item); onDownloaded() })
                 }
                 isPreviewableText(item) -> item { TextPreview(state) }
                 else -> item {
-                    UnsupportedPane("文件", "此格式暂不支持在线预览，可下载到手表查看", onDownload = { vm.download(item); onDownloaded() })
+                    UnsupportedPane(tx("文件"), tx("此格式暂不支持在线预览，可下载到手表查看"), onDownload = { vm.download(item); onDownloaded() })
                 }
             }
         }
@@ -163,7 +165,7 @@ fun PreviewScreen(
     if (showUnzipPicker) {
         DirectoryPickerDialog(
             startPath = item.path.substringBeforeLast('/').ifBlank { "/" },
-            mode = "解压",
+            mode = tx("解压"),
             onDismiss = { showUnzipPicker = false },
             onPick = { dest ->
                 showUnzipPicker = false
@@ -197,14 +199,14 @@ private fun ArchiveHeader(
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Image(
                             painter = painterResource(R.drawable.ic_win11_back),
-                            contentDescription = "返回上级",
+                            contentDescription = tx("返回上级"),
                             colorFilter = ColorFilter.tint(Lime),
                             modifier = Modifier.size(20.dp),
                         )
                     }
                 }
             }
-            PanChip("解压到网盘", iconRes = R.drawable.ic_win11_newfolder, selected = true, onClick = onUnzip)
+            PanChip(tx("解压到网盘"), iconRes = R.drawable.ic_win11_newfolder, selected = true, onClick = onUnzip)
             // 下载改成纯图标圆形按钮：无文字，按下有果冻反馈，配色与未选中 chip 一致。
             Button(
                 onClick = onDownload,
@@ -218,7 +220,7 @@ private fun ArchiveHeader(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Image(
                         painter = painterResource(R.drawable.ic_win11_download),
-                        contentDescription = "下载",
+                        contentDescription = tx("下载"),
                         colorFilter = ColorFilter.tint(TextMuted),
                         modifier = Modifier.size(20.dp),
                     )
@@ -229,24 +231,24 @@ private fun ArchiveHeader(
         if (state.archiveStack.size > 1) {
             val cur = state.archiveSubpath.trim('/').substringAfterLast('/')
             Spacer(Modifier.height(4.dp))
-            Text("当前：$cur", style = MaterialTheme.typography.labelMedium, color = Lime, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tx("当前：{0}", cur), style = MaterialTheme.typography.labelMedium, color = Lime, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         state.unzipTask?.let { task ->
             Spacer(Modifier.height(6.dp))
             // 百度 taskquery 不返回真实百分比；无有效进度时显示「请稍候」，避免出现误导性的 0%。
             val label = when (task.status.lowercase()) {
-                "pending" -> "解压任务排队中…"
-                "running" -> if (task.progress > 0) "云端解压中… ${task.progress}%" else "云端解压中，请稍候…"
-                "success" -> "解压完成"
-                "failed" -> "解压失败${if (task.error != null) "：${task.error}" else ""}"
-                else -> "解压任务处理中…"
+                "pending" -> tx("解压任务排队中…")
+                "running" -> if (task.progress > 0) tx("云端解压中… {0}%", task.progress) else tx("云端解压中，请稍候…")
+                "success" -> tx("解压完成")
+                "failed" -> tx("解压失败{0}", if (task.error != null) "：${task.error}" else "")
+                else -> tx("解压任务处理中…")
             }
             Text(label, style = MaterialTheme.typography.bodySmall, color = if (task.status.equals("failed", true)) Coral else Lime)
         }
         val count = state.archiveEntries.orEmpty().size
         if (count > 0) {
             Spacer(Modifier.height(8.dp))
-            Text("包含 $count 项：", style = MaterialTheme.typography.labelMedium, color = Lime)
+            Text(tx("包含 {0} 项：", count), style = MaterialTheme.typography.labelMedium, color = Lime)
         }
     }
 }
@@ -258,11 +260,16 @@ private fun ArchiveEntryCard(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val name = entry.name.ifBlank { entry.subpath.trimEnd('/').substringAfterLast('/') }.ifBlank { "(未命名)" }
+    val name = entry.name.ifBlank { entry.subpath.trimEnd('/').substringAfterLast('/') }.ifBlank { tx("(未命名)") }
     val category = categoryFor(name, entry.isDir)
+    val cardShape = CardDefaults.shape
     Card(
-        modifier = modifier.fillMaxWidth().clickable(enabled = entry.isDir) { onOpen() },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(enabled = entry.isDir) { onOpen() }
+            .then(rememberControlGlass(cardShape, solid = MaterialTheme.colorScheme.surfaceContainer)),
+        shape = cardShape,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -272,7 +279,7 @@ private fun ArchiveEntryCard(
             Spacer(Modifier.size(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
-                val sub = if (entry.isDir) "文件夹 · 点击打开" else if (entry.size > 0) formatBytes(entry.size) else "文件"
+                val sub = if (entry.isDir) tx("文件夹 · 点击打开") else if (entry.size > 0) formatBytes(entry.size) else tx("文件")
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = if (entry.isDir) Lime else TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // 文件夹右侧显示可进入的箭头。
@@ -280,7 +287,7 @@ private fun ArchiveEntryCard(
                 Spacer(Modifier.size(6.dp))
                 Image(
                     painter = painterResource(R.drawable.ic_win11_chevron),
-                    contentDescription = "打开",
+                    contentDescription = tx("打开"),
                     colorFilter = ColorFilter.tint(Lime),
                     modifier = Modifier.size(16.dp),
                 )
@@ -370,29 +377,29 @@ private fun PdfFullScreen(
         when {
             state.isLoading || (state.docPage == null && !state.docUnsupported && state.error == null) ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    LoadingState("正在打开文档…")
+                    LoadingState(tx("正在打开文档…"))
                 }
 
             state.error != null && state.docPage == null ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        ErrorState(state.error?.message ?: "加载失败", onRetry = null)
+                        ErrorState(state.error?.message ?: tx("加载失败"), onRetry = null)
                     }
                 }
 
             state.docUnsupported ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("无法在此预览", style = MaterialTheme.typography.titleMedium, color = Coral)
+                        Text(tx("无法在此预览"), style = MaterialTheme.typography.titleMedium, color = Coral)
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            if (state.docTooLarge) "文件较大，手表在线打开失败。请下载到手表后用本地阅读器查看。"
-                            else "该文档暂不支持手表在线预览，请下载后查看。",
+                            if (state.docTooLarge) tx("文件较大，手表在线打开失败。请下载到手表后用本地阅读器查看。")
+                            else tx("该文档暂不支持手表在线预览，请下载后查看。"),
                             style = MaterialTheme.typography.bodySmall,
                             color = TextMuted,
                         )
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = onDownload) { Text("下载到手表") }
+                        Button(onClick = onDownload) { Text(tx("下载到手表")) }
                     }
                 }
 
@@ -402,7 +409,7 @@ private fun PdfFullScreen(
                 val total = state.docTotalPages
                 Image(
                     bitmap = bmp.asImageBitmap(),
-                    contentDescription = "文档第 ${idx + 1} 页",
+                    contentDescription = tx("文档第 {0} 页", idx + 1),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxSize()
@@ -438,14 +445,14 @@ private fun PdfFullScreen(
                         color = Color.White.copy(alpha = 0.85f),
                     )
                     Text(
-                        "转动表冠翻页 · 双指缩放",
+                        tx("转动表冠翻页 · 双指缩放"),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White.copy(alpha = 0.55f),
                     )
                 }
                 if (state.docPageLoading) {
                     Text(
-                        "翻页中…",
+                        tx("翻页中…"),
                         style = MaterialTheme.typography.labelSmall,
                         color = Lime,
                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
@@ -468,7 +475,7 @@ private fun PdfFullScreen(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Image(
                     painter = painterResource(R.drawable.ic_win11_back),
-                    contentDescription = "返回",
+                    contentDescription = tx("返回"),
                     colorFilter = ColorFilter.tint(Color.White),
                     modifier = Modifier.size(20.dp),
                 )
@@ -484,17 +491,17 @@ private fun DocumentPreview(
     onDownload: () -> Unit,
 ) {
     when {
-        state.isLoading -> LoadingState("正在加载文档…")
-        state.error != null && state.docPage == null -> ErrorState(state.error?.message ?: "加载失败", onRetry = null)
+        state.isLoading -> LoadingState(tx("正在加载文档…"))
+        state.error != null && state.docPage == null -> ErrorState(state.error?.message ?: tx("加载失败"), onRetry = null)
         state.docUnsupported -> {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                Text("在线预览暂不可用", style = MaterialTheme.typography.titleMedium, color = Coral)
-                Text("该格式手表无法在线排版，请下载后用支持该格式的应用查看。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                Text(tx("在线预览暂不可用"), style = MaterialTheme.typography.titleMedium, color = Coral)
+                Text(tx("该格式手表无法在线排版，请下载后用支持该格式的应用查看。"), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) { Text("下载到手表") }
+                Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) { Text(tx("下载到手表")) }
             }
         }
-        else -> Text("无预览数据", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        else -> Text(tx("无预览数据"), style = MaterialTheme.typography.bodySmall, color = TextMuted)
     }
 }
 
@@ -502,11 +509,11 @@ private fun DocumentPreview(
 private fun ImagePreview(state: PreviewUiState) {
     var scale by remember { mutableFloatStateOf(1f) }
     when {
-        state.isLoading -> LoadingState("正在加载原图…")
-        state.error != null -> ErrorState(state.error?.message ?: "图片加载失败", onRetry = null)
+        state.isLoading -> LoadingState(tx("正在加载原图…"))
+        state.error != null -> ErrorState(state.error?.message ?: tx("图片加载失败"), onRetry = null)
         state.imageBytes != null -> AsyncImage(
             model = state.imageBytes,
-            contentDescription = "网盘图片预览",
+            contentDescription = tx("网盘图片预览"),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(160.dp)
@@ -515,15 +522,15 @@ private fun ImagePreview(state: PreviewUiState) {
                     detectTransformGestures { _, _, zoom, _ -> scale = (scale * zoom).coerceIn(1f, 4f) }
                 },
         )
-        else -> Text("无预览数据", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        else -> Text(tx("无预览数据"), style = MaterialTheme.typography.bodySmall, color = TextMuted)
     }
 }
 
 @Composable
 private fun TextPreview(state: PreviewUiState) {
     when {
-        state.isLoading -> LoadingState("读取文本…")
-        state.error != null -> ErrorState((state.error?.message ?: "出错了"), onRetry = null)
+        state.isLoading -> LoadingState(tx("读取文本…"))
+        state.error != null -> ErrorState((state.error?.message ?: tx("出错了")), onRetry = null)
         else -> {
             val text = state.text ?: ""
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
@@ -545,10 +552,10 @@ private fun TextPreview(state: PreviewUiState) {
 @Composable
 private fun UnsupportedPane(kind: String, hint: String, onDownload: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-        Text("$kind 无法在此查看", style = MaterialTheme.typography.titleMedium, color = Coral)
+        Text(tx("{0} 无法在此查看", kind), style = MaterialTheme.typography.titleMedium, color = Coral)
         Text(hint, style = MaterialTheme.typography.bodySmall, color = TextMuted)
         Spacer(Modifier.height(8.dp))
-        PanChip("下载到手表", iconRes = R.drawable.ic_win11_download, selected = true, onClick = onDownload)
+        PanChip(tx("下载到手表"), iconRes = R.drawable.ic_win11_download, selected = true, onClick = onDownload)
     }
 }
 

@@ -1,5 +1,7 @@
 # 腕盘（BaiduPanWear）—— Wear OS 百度网盘客户端
 
+> **开源仓库**：<https://github.com/Thinking114514/wandisk> · **许可证**：[MIT](LICENSE)
+
 一个可直接编译运行的 Wear OS 3+（minSdk 30 / targetSdk 35）百度网盘应用。数据来自
 `pan.baidu.com` / `openapi.baidu.com` 的 Web 接口；UI 全部使用 Jetpack Compose +
 Wear Material 3 **Expressive（M3E）**。需粘贴 BDUSS/STOKEN 登录查看真实网盘；也可「不登录继续」仅浏览界面（不含演示数据）。
@@ -89,3 +91,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## 接口对照表
 见 [docs/api-map.md](docs/api-map.md)。
+
+## 开源许可
+
+本项目以 [MIT License](LICENSE) 开源，欢迎 Issue / PR。
+仓库只包含源码与文档，构建产物（APK）和发布归档不随仓库分发；可在 GitHub Releases 下载。
+应用内「设置 → 关于 → 开源仓库（GitHub）」按钮可直接跳转到本仓库。

@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.ForegroundInfo
 import com.panwear.watch.R
+import com.panwear.watch.ui.i18n.tx
 
 object TransferNotifications {
     const val CHANNEL_ID = "pan_transfer"
@@ -17,8 +18,8 @@ object TransferNotifications {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "文件传输", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "下载与上传任务进度"
+                NotificationChannel(CHANNEL_ID, tx("文件传输"), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = tx("下载与上传任务进度")
                 }
             )
         }

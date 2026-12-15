@@ -1,6 +1,7 @@
 package com.panwear.watch.ui.screens
 
 import androidx.compose.foundation.Canvas
+import com.panwear.watch.ui.i18n.tx
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -46,19 +47,19 @@ fun CapacityScreen(
             item {
                 val q = state.quota
                 when {
-                    state.isLoading || q == null -> LoadingState("读取容量…")
+                    state.isLoading || q == null -> LoadingState(tx("读取容量…"))
                     else -> Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         CapacityRing(q.usedRatio, Modifier.size(140.dp))
                         Spacer(Modifier.height(12.dp))
-                        Text("已用 ${formatBytes(q.used)}", style = MaterialTheme.typography.titleMedium)
-                        Text("总量 ${formatBytes(q.total)}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                        Text("剩余 ${formatBytes(q.free)}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                        Text(tx("已用 {0}", formatBytes(q.used)), style = MaterialTheme.typography.titleMedium)
+                        Text(tx("总量 {0}", formatBytes(q.total)), style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                        Text(tx("剩余 {0}", formatBytes(q.free)), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                         if (q.usedRatio > 0.9f) {
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Win11ErrorIcon(Modifier.size(16.dp), tint = Coral)
                                 Spacer(Modifier.width(4.dp))
-                                Text("容量即将耗尽，请清理或续费扩容", style = MaterialTheme.typography.labelMedium, color = Coral)
+                                Text(tx("容量即将耗尽，请清理或续费扩容"), style = MaterialTheme.typography.labelMedium, color = Coral)
                             }
                         }
                     }

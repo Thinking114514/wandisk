@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
 import javax.inject.Inject
+import com.panwear.watch.ui.i18n.tx
 
 data class FsEntry(
     val name: String,
@@ -140,7 +141,7 @@ class FileManagerViewModel @Inject constructor(
         if (entry.isDir) return@launch
         // 0 字节文件（常为下载失败留下的空壳）百度 precreate 会返回 errno=2，直接拦截并说明。
         if (entry.size <= 0L) {
-            _state.value = _state.value.copy(message = "「${entry.name}」是空文件（0 字节），无法上传")
+            _state.value = _state.value.copy(message = tx("「{0}」是空文件（0 字节），无法上传", entry.name))
             return@launch
         }
         val ok = withContext(Dispatchers.IO) {
@@ -161,7 +162,7 @@ class FileManagerViewModel @Inject constructor(
             }
         }
         _state.value = _state.value.copy(
-            message = if (ok) "已加入上传队列：${entry.name}" else "读取失败，请确认 Shizuku 已授权"
+            message = if (ok) tx("已加入上传队列：{0}", entry.name) else tx("读取失败，请确认 Shizuku 已授权")
         )
     }
 
@@ -173,7 +174,7 @@ class FileManagerViewModel @Inject constructor(
             if (f.canWrite() && f.delete()) true
             else shizuku.fileService()?.deleteFile(entry.path) ?: false
         }
-        _state.value = _state.value.copy(message = if (ok) "已删除：${entry.name}" else "删除失败（无权限）")
+        _state.value = _state.value.copy(message = if (ok) tx("已删除：{0}", entry.name) else tx("删除失败（无权限）"))
         if (ok) refresh()
     }
 

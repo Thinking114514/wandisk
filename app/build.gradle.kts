@@ -23,8 +23,8 @@ android {
         applicationId = "com.panwear.watch"
         minSdk = 30
         targetSdk = 35
-        versionCode = 186
-        versionName = "2.0.86"
+        versionCode = 273
+        versionName = "2.4.53"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BAIDU_CLIENT_ID", "\"" + prop("baidu.client.id") + "\"")
         buildConfigField("String", "BAIDU_CLIENT_SECRET", "\"" + prop("baidu.client.secret") + "\"")
@@ -140,6 +140,14 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.wear)
     implementation(libs.androidx.wear.input)
+    // 系统级 Tile：让腕盘出现在表盘左滑的「添加卡片」列表里（Wear OS Tiles）
+    implementation(libs.androidx.wear.tiles)
+    implementation(libs.androidx.wear.tiles.material)
+    implementation(libs.androidx.wear.protolayout)
+    implementation(libs.androidx.wear.protolayout.material)
+    // Material 3 Expressive（M3E）Tile 组件：titleCard / avatarImage / buttonGroup / primaryLayout
+    implementation(libs.androidx.wear.protolayout.material3)
+    implementation(libs.kotlinx.coroutines.guava)
     // v1.5.15 起移除 GeckoView（81MB → ~4MB）：低内存手表加载登录页必被 LMK 杀死，
     // 网页登录依赖系统 WebView（固件缺失时提示改用粘贴 BDUSS/STOKEN）。
     // 说明：不引入 com.google.android.gms / play-services-wearable，

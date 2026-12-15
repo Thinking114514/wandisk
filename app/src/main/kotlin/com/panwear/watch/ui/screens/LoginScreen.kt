@@ -3,6 +3,7 @@ package com.panwear.watch.ui.screens
 
 
 import androidx.compose.foundation.layout.width
+import com.panwear.watch.ui.i18n.tx
 
 import com.panwear.watch.ui.components.ButtonIcon
 
@@ -29,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import com.panwear.watch.ui.components.JellyButton as Button
+import com.panwear.watch.ui.components.GlassAlertDialog
 import androidx.wear.compose.material3.MaterialTheme
 import com.panwear.watch.ui.theme.PanScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -69,7 +71,7 @@ fun LoginScreen(
     val shizukuState by shizukuVm.state.collectAsStateWithLifecycle()
     val shizukuGuideDone by shizukuVm.guideDone.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
-    val pasteBduss = rememberRemoteInputLauncher("粘贴 BDUSS（建议连 STOKEN 一起）") { raw ->
+    val pasteBduss = rememberRemoteInputLauncher(tx("粘贴 BDUSS（建议连 STOKEN 一起）")) { raw ->
         // 兼容多种粘贴内容：裸 BDUSS 值、"BDUSS=xxx;"、整段 Cookie（含 STOKEN）、
         // Cookie-Editor 的 JSON 导出格式，甚至整条 URL。
         val bduss = raw.parseCookieKey("BDUSS") ?: raw.parseJsonCookie("BDUSS") ?: raw.trim()
@@ -104,8 +106,8 @@ fun LoginScreen(
                 // 二级菜单：手表内网页登录，依赖系统 WebView 组件（部分固件缺失）。
                 item {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                        Text("网页登录", style = MaterialTheme.typography.titleLarge, color = Lime)
-                        Text("需要手表带系统 WebView 组件", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                        Text(tx("网页登录"), style = MaterialTheme.typography.titleLarge, color = Lime)
+                        Text(tx("需要手表带系统 WebView 组件"), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                         Spacer(Modifier.height(12.dp))
                     }
                 }
@@ -116,13 +118,13 @@ fun LoginScreen(
                     showWebLoginEntry = true,
                 ) }
                 item {
-                    PanChip("返回登录方式", iconRes = R.drawable.ic_win11_back, onClick = { showWebLogin = false }, modifier = Modifier.fillMaxWidth())
+                    PanChip(tx("返回登录方式"), iconRes = R.drawable.ic_win11_back, onClick = { showWebLogin = false }, modifier = Modifier.fillMaxWidth())
                 }
             } else {
                 item {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                        Text("登录腕盘", style = MaterialTheme.typography.titleLarge, color = Lime)
-                        Text("手表独立登录，无需手机 App", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                        Text(tx("登录腕盘"), style = MaterialTheme.typography.titleLarge, color = Lime)
+                        Text(tx("手表独立登录，无需手机 App"), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                         Spacer(Modifier.height(12.dp))
                     }
                 }
@@ -140,8 +142,8 @@ fun LoginScreen(
             }
             item {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                    Text("合规提示", style = MaterialTheme.typography.labelMedium, color = TextMuted)
-                    Text("本应用需你的账号授权，凭证仅加密存储在本机，不会上传到任何服务器。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text(tx("合规提示"), style = MaterialTheme.typography.labelMedium, color = TextMuted)
+                    Text(tx("本应用需你的账号授权，凭证仅加密存储在本机，不会上传到任何服务器。"), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
             }
         }
@@ -150,21 +152,21 @@ fun LoginScreen(
     // 首次启动免责声明：disclaimerAccepted 为 null 表示尚未加载完成，不弹窗避免闪烁。
     val disclaimerAccepted by vm.disclaimerAccepted.collectAsStateWithLifecycle()
     if (disclaimerAccepted == false) {
-        androidx.wear.compose.material3.AlertDialog(
+        GlassAlertDialog(
             visible = true,
             onDismissRequest = { /* 必须点确认才可继续，不支持滑动关闭 */ },
             confirmButton = {
-                Button(onClick = { vm.acceptDisclaimer() }, modifier = Modifier.iosPress()) { Text("我已阅读并同意") }
+                Button(onClick = { vm.acceptDisclaimer() }, modifier = Modifier.iosPress()) { Text(tx("我已阅读并同意")) }
             },
-            title = { Text("使用说明与免责声明") },
+            title = { Text(tx("使用说明与免责声明")) },
             text = {
                 // 社区分发版：说明性质、凭证存放位置、接口风险与责任边界；内容较长，可上下滚动查看。
                 // 注意：Wear 的 AlertDialog 以无限高度测量 text 插槽，这里绝不能套 verticalScroll
                 // （会抛 "Vertically scrollable component was measured with an infinity maximum height"）。
                 Text(
-                    "本应用是第三方非官方百度网盘客户端，与百度公司无关联，免费、无广告。\n\n" +
-                        "登录需自行提供 BDUSS / STOKEN（等同登录态），仅加密保存在本机，不上传任何服务器。\n\n" +
-                        "接口非官方开放，可能失效或触发风控，建议用小号；请遵守网盘协议与法律法规，使用风险自负。",
+                    tx("本应用是第三方非官方百度网盘客户端，与百度公司无关联，免费、无广告。") + "\n\n" +
+                        tx("登录需自行提供 BDUSS / STOKEN（等同登录态），仅加密保存在本机，不上传任何服务器。") + "\n\n" +
+                        tx("接口非官方开放，可能失效或触发风控，建议用小号；请遵守网盘协议与法律法规，使用风险自负。"),
                     style = MaterialTheme.typography.bodySmall,
                 )
             },
@@ -179,7 +181,7 @@ fun LoginScreen(
     // 首次引导：同意免责声明后，引导申请 Shizuku 权限（用于文件管理访问手表全盘）。
     // 需先安装并启动 Shizuku/Sui；已授权或跳过则不再弹出。
     if (disclaimerAccepted == true && shizukuGuideDone == false && !shizukuState.granted) {
-        androidx.wear.compose.material3.AlertDialog(
+        GlassAlertDialog(
             visible = true,
             onDismissRequest = { shizukuVm.markGuideDone() },
             confirmButton = {
@@ -190,18 +192,18 @@ fun LoginScreen(
                         shizukuPermLauncher.launch(ShizukuManager.PERM) // 先拿系统运行时权限
                     }
                     shizukuVm.markGuideDone() // 无论结果如何不再重复弹，避免卡引导
-                }) { Text("申请权限") }
+                }) { Text(tx("申请权限")) }
             },
             dismissButton = {
-                Button(onClick = { shizukuVm.markGuideDone() }, modifier = Modifier.iosPress()) { Text("跳过") }
+                Button(onClick = { shizukuVm.markGuideDone() }, modifier = Modifier.iosPress()) { Text(tx("跳过")) }
             },
-            title = { Text("文件访问权限") },
+            title = { Text(tx("文件访问权限")) },
             text = {
                 Text(
                     if (shizukuState.available)
-                        "文件管理需 Shizuku 权限才能浏览手表全盘文件。点「申请权限」在 Shizuku 中授权；可在设置里随时重试。"
+                        tx("文件管理需 Shizuku 权限才能浏览手表全盘文件。点「申请权限」在 Shizuku 中授权；可在设置里随时重试。")
                     else
-                        "文件管理需 Shizuku 权限。请先在手表安装并启动 Shizuku（或 Magisk 的 Sui 模块），再回来点「申请权限」。可稍后在设置里重试。",
+                        tx("文件管理需 Shizuku 权限。请先在手表安装并启动 Shizuku（或 Magisk 的 Sui 模块），再回来点「申请权限」。可稍后在设置里重试。"),
                     style = MaterialTheme.typography.bodySmall,
                 )
             },
@@ -219,34 +221,34 @@ private fun WatchWebLoginSection(
     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (showWebLoginEntry) {
             // 二级页面：真正触发手表内网页登录（系统 WebView）。
-            Text("在手表内打开百度登录页", style = MaterialTheme.typography.titleMedium)
+            Text(tx("在手表内打开百度登录页"), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
-            Text("依赖系统 WebView 组件；若本机未内置（部分手表固件缺失），会提示改用粘贴方式。登录成功后自动捕获凭证。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text(tx("依赖系统 WebView 组件；若本机未内置（部分手表固件缺失），会提示改用粘贴方式。登录成功后自动捕获凭证。"), style = MaterialTheme.typography.bodySmall, color = TextMuted)
             Spacer(Modifier.height(12.dp))
             Button(onClick = onWebLogin, modifier = Modifier.fillMaxWidth().iosPress()) {
                 ButtonIcon(R.drawable.ic_win11_phone, tint = MaterialTheme.colorScheme.onPrimary)
                 Spacer(Modifier.width(6.dp))
-                Text("手机号登录（短信验证码）")
+                Text(tx("手机号登录（短信验证码）"))
             }
         } else {
             // 一级页面：把最可靠的粘贴登录放在最显眼位置。
-            Text("粘贴 Cookie 登录（推荐）", style = MaterialTheme.typography.titleMedium, color = Lime)
+            Text(tx("粘贴 Cookie 登录（推荐）"), style = MaterialTheme.typography.titleMedium, color = Lime)
             Spacer(Modifier.height(4.dp))
-            Text("在手机登录后复制 BDUSS 与 STOKEN 粘贴进来，最稳定、秒开。", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text(tx("在手机登录后复制 BDUSS 与 STOKEN 粘贴进来，最稳定、秒开。"), style = MaterialTheme.typography.bodySmall, color = TextMuted)
             Spacer(Modifier.height(12.dp))
             Button(onClick = onPaste, modifier = Modifier.fillMaxWidth().iosPress()) {
                 ButtonIcon(R.drawable.ic_win11_copy, tint = MaterialTheme.colorScheme.onPrimary)
                 Spacer(Modifier.width(6.dp))
-                Text("粘贴 BDUSS / STOKEN")
+                Text(tx("粘贴 BDUSS / STOKEN"))
             }
             Spacer(Modifier.height(4.dp))
-            Text("格式：BDUSS=值; STOKEN=值（缺 STOKEN 部分接口会被拒绝）", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+            Text(tx("格式：BDUSS=值; STOKEN=值（缺 STOKEN 部分接口会被拒绝）"), style = MaterialTheme.typography.labelSmall, color = TextMuted)
             Spacer(Modifier.height(12.dp))
-            PanChip("不登录，继续浏览", iconRes = R.drawable.ic_win11_eye, onClick = onSkip, modifier = Modifier.fillMaxWidth())
+            PanChip(tx("不登录，继续浏览"), iconRes = R.drawable.ic_win11_eye, onClick = onSkip, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
-            Text("仅查看界面，不含任何演示数据；查看真实文件需登录。", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+            Text(tx("仅查看界面，不含任何演示数据；查看真实文件需登录。"), style = MaterialTheme.typography.labelSmall, color = TextMuted)
             Spacer(Modifier.height(8.dp))
-            PanChip("网页登录（实验性）", iconRes = R.drawable.ic_win11_globe, onClick = onWebLogin, modifier = Modifier.fillMaxWidth())
+            PanChip(tx("网页登录（实验性）"), iconRes = R.drawable.ic_win11_globe, onClick = onWebLogin, modifier = Modifier.fillMaxWidth())
         }
     }
 }

@@ -3,6 +3,7 @@ package com.panwear.watch.ui.navigation
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -11,11 +12,15 @@ import androidx.wear.compose.navigation.composable
 import com.panwear.watch.data.model.PanCategory
 import com.panwear.watch.data.model.PanItem
 import com.panwear.watch.ui.screens.AboutScreen
+import com.panwear.watch.ui.screens.BackgroundEditorScreen
+import com.panwear.watch.ui.screens.ImagePickerScreen
 import com.panwear.watch.ui.screens.BrowseScreen
 import com.panwear.watch.ui.screens.CapacityScreen
 import com.panwear.watch.ui.screens.FavoritesScreen
 import com.panwear.watch.ui.screens.FileManagerScreen
 import com.panwear.watch.ui.screens.HomeScreen
+import com.panwear.watch.ui.screens.HomeEditorScreen
+import com.panwear.watch.ui.screens.ShortcutPickerScreen
 import com.panwear.watch.ui.screens.LocalFilesScreen
 import com.panwear.watch.ui.screens.LoginScreen
 import com.panwear.watch.ui.screens.PreviewScreen
@@ -28,9 +33,28 @@ import com.panwear.watch.ui.screens.TransfersScreen
 import com.panwear.watch.ui.screens.TrashScreen
 import com.panwear.watch.ui.login.WatchWebLoginActivity
 import com.panwear.watch.ui.components.RoundToast
+import com.panwear.watch.ui.i18n.tx
 
 @Composable
-fun PanNavHost(navController: NavHostController) {
+fun PanNavHost(
+    navController: NavHostController,
+    tileTarget: String? = null,
+    onTileTargetConsumed: () -> Unit = {},
+) {
+    // 系统 Tile 点击进来：等导航图挂好后再跳到目标页，并清掉目标避免重复导航。
+    LaunchedEffect(tileTarget) {
+        if (tileTarget.isNullOrBlank()) return@LaunchedEffect
+        val target = when (tileTarget) {
+            "browse" -> Routes.browse("/")
+            "search" -> Routes.SEARCH
+            "transfers" -> Routes.TRANSFERS
+            "capacity" -> Routes.CAPACITY
+            else -> Routes.HOME
+        }
+        navController.navigate(target)
+        onTileTargetConsumed()
+    }
+
     // Wear OS 标准返回动画：左边缘右滑页面沿圆弧跟手划走；系统返回键支持预测性滑走过渡
     SwipeDismissableNavHost(navController = navController, startDestination = Routes.login(false)) {
         composable(
@@ -49,7 +73,7 @@ fun PanNavHost(navController: NavHostController) {
                     if (hasWebView) {
                         ctx.startActivity(Intent(ctx, WatchWebLoginActivity::class.java))
                     } else {
-                        RoundToast.show("本机缺少 WebView，请用「粘贴 BDUSS」登录")
+                        RoundToast.show(tx("本机缺少 WebView，请用「粘贴 BDUSS」登录"))
                     }
                 },
             )
@@ -69,6 +93,11 @@ fun PanNavHost(navController: NavHostController) {
                 onCapacity = { navController.navigate(Routes.CAPACITY) },
                 onSettings = { navController.navigate(Routes.SETTINGS) },
                 onLogin = { navController.navigate(Routes.login(true)) },
+                onOpenShortcut = { item ->
+                    if (item.isDir) navController.navigate(Routes.browse(item.path))
+                    else navController.navigate(Routes.preview(item.fsId, item.name, item.path, item.isDir, item.category.name, item.size))
+                },
+                onHomeEditor = { navController.navigate(Routes.HOME_EDITOR) },
             )
         }
         composable(
@@ -161,9 +190,41 @@ fun PanNavHost(navController: NavHostController) {
                 onBack = { navController.popBackStack() },
                 onLogin = { navController.navigate(Routes.login(true)) },
                 onAbout = { navController.navigate(Routes.ABOUT) },
+                onHomeEditor = { navController.navigate(Routes.HOME_EDITOR) },
+                onPickBackground = { navController.navigate(Routes.IMAGE_PICKER) },
+                onBackgroundEditor = { navController.navigate(Routes.BACKGROUND_EDITOR) },
+            )
+        }
+        composable(Routes.IMAGE_PICKER) {
+            ImagePickerScreen(
+                onBack = { navController.popBackStack() },
+                // 选完直接进调节页，省掉「返回设置再点调整」这一步。
+                onPicked = {
+                    navController.navigate(Routes.BACKGROUND_EDITOR) {
+                        popUpTo(Routes.IMAGE_PICKER) { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable(Routes.BACKGROUND_EDITOR) {
+            BackgroundEditorScreen(
+                onBack = { navController.popBackStack() },
+                onPickImage = { navController.navigate(Routes.IMAGE_PICKER) },
             )
         }
         composable(Routes.ABOUT) { AboutScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.CAPACITY) { CapacityScreen(onBack = { navController.popBackStack() }) }
+        composable(Routes.HOME_EDITOR) {
+            HomeEditorScreen(
+                onBack = { navController.popBackStack() },
+                onPickShortcut = { navController.navigate(Routes.SHORTCUT_PICKER) },
+            )
+        }
+        composable(Routes.SHORTCUT_PICKER) {
+            ShortcutPickerScreen(
+                onBack = { navController.popBackStack() },
+                onPicked = { navController.popBackStack() },
+            )
+        }
     }
 }

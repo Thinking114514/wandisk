@@ -1,6 +1,7 @@
 package com.panwear.watch.ui.screens
 
 import com.panwear.watch.R
+import com.panwear.watch.ui.i18n.tx
 
 import com.panwear.watch.ui.components.RoundToast
 import com.panwear.watch.ui.components.iosPress
@@ -37,7 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import com.panwear.watch.ui.components.JellyButton as Button
-import androidx.wear.compose.material3.AlertDialog
+import com.panwear.watch.ui.components.GlassAlertDialog
+import com.panwear.watch.ui.components.GlassDialogSurface
 import com.panwear.watch.ui.components.JellyButton as Button
 import androidx.wear.compose.material3.MaterialTheme
 import com.panwear.watch.ui.theme.PanScreenScaffold
@@ -51,6 +53,7 @@ import com.panwear.watch.ui.components.ErrorState
 import com.panwear.watch.ui.components.LoadingState
 import com.panwear.watch.ui.components.OptionsMenu
 import com.panwear.watch.ui.components.PanChip
+import com.panwear.watch.ui.components.enterItem
 import com.panwear.watch.ui.components.PanListItem
 import com.panwear.watch.ui.components.PositionIndicator
 import com.panwear.watch.ui.components.rememberRemoteInputLauncher
@@ -87,8 +90,8 @@ fun BrowseScreen(
     // 此前 BrowseScreen 从未收集 messages，所有提示（包括分享链接）都发射到虚空，用户看不到任何结果。
     LaunchedEffect(Unit) {
         vm.messages.collect { msg ->
-            if (msg.startsWith("分享成功：")) {
-                shareResult = msg.removePrefix("分享成功：")
+            if (msg.startsWith(tx("分享成功："))) {
+                shareResult = msg.removePrefix(tx("分享成功："))
             } else {
                 RoundToast.show(msg)
             }
@@ -96,8 +99,8 @@ fun BrowseScreen(
     }
     // 移动/复制的目标目录选择器：null=未打开，"移动"/"复制"=当前模式。
     var pickerMode by remember { mutableStateOf<String?>(null) }
-    val newFolderInput = rememberRemoteInputLauncher("新文件夹名") { vm.createFolder(it) }
-    val renameInput = rememberRemoteInputLauncher("新名称") { newName ->
+    val newFolderInput = rememberRemoteInputLauncher(tx("新文件夹名")) { vm.createFolder(it) }
+    val renameInput = rememberRemoteInputLauncher(tx("新名称")) { newName ->
         state.items.firstOrNull { it.fsId in state.selection }?.let { vm.rename(it, newName) }
     }
 
@@ -143,22 +146,22 @@ fun BrowseScreen(
                     // 所有 chip 合并到一个 FlowRow：原来拆成三组，组与组之间没有垂直间距，
                     // 圆形表盘换行后相邻两组的按钮（如「刷新」和「新建文件夹」）会贴在一起。统一一个列表，间距一致。
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PanChip("搜索", iconRes = R.drawable.ic_win11_search, selected = true, onClick = onSearch)
-                        PanChip("名称", iconRes = R.drawable.ic_win11_sortaz, selected = state.sortBy == "name") { vm.setSort("name") }
-                        PanChip("时间", iconRes = R.drawable.ic_win11_sorttime, selected = state.sortBy == "time") { vm.setSort("time") }
-                        PanChip("大小", iconRes = R.drawable.ic_win11_sortsize, selected = state.sortBy == "size") { vm.setSort("size") }
-                        PanChip("刷新", iconRes = R.drawable.ic_win11_refresh, selected = false) { vm.refresh() }
+                        PanChip(tx("搜索"), iconRes = R.drawable.ic_win11_search, selected = true, onClick = onSearch)
+                        PanChip(tx("名称"), iconRes = R.drawable.ic_win11_sortaz, selected = state.sortBy == "name") { vm.setSort("name") }
+                        PanChip(tx("时间"), iconRes = R.drawable.ic_win11_sorttime, selected = state.sortBy == "time") { vm.setSort("time") }
+                        PanChip(tx("大小"), iconRes = R.drawable.ic_win11_sortsize, selected = state.sortBy == "size") { vm.setSort("size") }
+                        PanChip(tx("刷新"), iconRes = R.drawable.ic_win11_refresh, selected = false) { vm.refresh() }
                         if (state.multiSelect) {
                             // 取消/全选已收进「操作」页，这里只留操作入口和新建文件夹，避免顶部拥挤。
-                            PanChip("操作", iconRes = R.drawable.ic_win11_more, selected = true) { showActions = true }
-                            PanChip("新建文件夹", iconRes = R.drawable.ic_win11_newfolder) { newFolderInput() }
+                            PanChip(tx("操作"), iconRes = R.drawable.ic_win11_more, selected = true) { showActions = true }
+                            PanChip(tx("新建文件夹"), iconRes = R.drawable.ic_win11_newfolder) { newFolderInput() }
                         } else {
-                            PanChip("新建文件夹", iconRes = R.drawable.ic_win11_newfolder) { newFolderInput() }
-                            if (state.path != "/") PanChip("上级", iconRes = R.drawable.ic_win11_up) { parentPath(state.path)?.let(onOpenDir) }
+                            PanChip(tx("新建文件夹"), iconRes = R.drawable.ic_win11_newfolder) { newFolderInput() }
+                            if (state.path != "/") PanChip(tx("上级"), iconRes = R.drawable.ic_win11_up) { parentPath(state.path)?.let(onOpenDir) }
                         }
                     }
                     if (state.multiSelect) {
-                        Text("已选 ${state.selection.size} 项", style = MaterialTheme.typography.labelMedium, color = Lime)
+                        Text(tx("已选 {0} 项", state.selection.size), style = MaterialTheme.typography.labelMedium, color = Lime)
                     }
                     Spacer(Modifier.height(6.dp))
                     PositionIndicator(current = state.start / 100, total = ((state.start + 100) / 100).coerceAtLeast(1))
@@ -167,15 +170,15 @@ fun BrowseScreen(
             if (state.isLoading && state.items.isEmpty()) {
                 item { LoadingState() }
             } else if (state.error != null && state.items.isEmpty()) {
-                item { ErrorState((state.error?.message ?: "出错了"), onRetry = { vm.refresh() }, onLogin = { }) }
+                item { ErrorState((state.error?.message ?: tx("出错了")), onRetry = { vm.refresh() }, onLogin = { }) }
             } else if (state.items.isEmpty()) {
-                item { com.panwear.watch.ui.components.EmptyState("此目录为空") }
+                item { com.panwear.watch.ui.components.EmptyState(tx("此目录为空")) }
             } else {
                 // 网络失败回退缓存时，明确告知用户这是过期缓存，而非实时文件列表。
                 if (state.error != null) {
                     item {
                         Text(
-                            "实时列表加载失败：${state.error?.message}\n以下为缓存内容（可能过期）",
+                            tx("实时列表加载失败：{0}\n以下为缓存内容（可能过期）", state.error?.message),
                             style = MaterialTheme.typography.labelSmall,
                             color = Coral,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
@@ -198,7 +201,7 @@ fun BrowseScreen(
                             if (it.fsId in state.selection) showActions = true
                             else vm.toggleSelect(it.fsId)
                         },
-                        modifier = Modifier.padding(horizontal = 6.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp).enterItem(i % 11),
                     )
                 }
             }
@@ -206,31 +209,31 @@ fun BrowseScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
+        GlassAlertDialog(
             visible = true,
             onDismissRequest = { showDeleteConfirm = false },
-            confirmButton = { Button(onClick = { showDeleteConfirm = false; vm.deleteSelected() }) { Text("确认") } },
-            title = { Text("删除到回收站") },
-            text = { Text("确认删除已选 ${state.selection.size} 项？") },
+            confirmButton = { Button(onClick = { showDeleteConfirm = false; vm.deleteSelected() }) { Text(tx("确认")) } },
+            title = { Text(tx("删除到回收站")) },
+            text = { Text(tx("确认删除已选 {0} 项？", state.selection.size)) },
         )
     }
 
     OptionsMenu(
         visible = showActions,
-        title = "批量操作（已选 ${state.selection.size} 项）",
+        title = tx("批量操作（已选 {0} 项）", state.selection.size),
         options = listOf(
-            "全选（${state.items.size} 项）" to { vm.selectAll() },
-            "删除到回收站" to { showDeleteConfirm = true },
-            "下载" to {
+            tx("全选（{0} 项）", state.items.size) to { vm.selectAll() },
+            tx("删除到回收站") to { showDeleteConfirm = true },
+            tx("下载") to {
                 state.items.filter { it.fsId in state.selection }.forEach { vm.download(it, "") }
                 vm.clearSelection()
                 onDownloaded()
             },
-            "分享" to { showShare = true },
-            "重命名" to { renameInput() },
-            "移动" to { pickerMode = "移动" },
-            "复制" to { pickerMode = "复制" },
-            "取消选择" to { vm.clearSelection() },
+            tx("分享") to { showShare = true },
+            tx("重命名") to { renameInput() },
+            tx("移动") to { pickerMode = tx("移动") },
+            tx("复制") to { pickerMode = tx("复制") },
+            tx("取消选择") to { vm.clearSelection() },
         ),
         onDismiss = { showActions = false },
     )
@@ -275,13 +278,13 @@ private fun ShareResultDialog(link: String, onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            item { Text("分享成功", style = MaterialTheme.typography.titleMedium, color = Lime) }
+            item { Text(tx("分享成功"), style = MaterialTheme.typography.titleMedium, color = Lime) }
             item {
                 // 按钮文案即链接本体，按下复制完整链接（含 ?pwd=）
                 Button(
                     onClick = {
                         clipboard.setText(AnnotatedString(link))
-                        RoundToast.show("已复制链接")
+                        RoundToast.show(tx("已复制链接"))
                     },
                     modifier = Modifier.fillMaxWidth().iosPress(),
                 ) {
@@ -300,14 +303,14 @@ private fun ShareResultDialog(link: String, onDismiss: () -> Unit) {
                     Button(
                         onClick = {
                             clipboard.setText(AnnotatedString(pwd))
-                            RoundToast.show("已复制提取码 $pwd")
+                            RoundToast.show(tx("已复制提取码 {0}", pwd))
                         },
                         modifier = Modifier.fillMaxWidth().iosPress(),
-                    ) { Text("提取码 $pwd", style = MaterialTheme.typography.titleSmall) }
+                    ) { Text(tx("提取码 {0}", pwd), style = MaterialTheme.typography.titleSmall) }
                 }
             }
             item {
-                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().iosPress()) { Text("关闭") }
+                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().iosPress()) { Text(tx("关闭")) }
             }
         }
     }
@@ -318,34 +321,36 @@ private fun ShareResultDialog(link: String, onDismiss: () -> Unit) {
 private fun ShareDialog(onDismiss: () -> Unit, onCreate: (String?, Int) -> Unit) {
     var period by remember { mutableStateOf(7) }
     var withPwd by remember { mutableStateOf(false) }
-    val pwdInput = rememberRemoteInputLauncher("4位提取码") { pwd -> onCreate(pwd, period) }
+    val pwdInput = rememberRemoteInputLauncher(tx("4位提取码")) { pwd -> onCreate(pwd, period) }
     androidx.wear.compose.material3.Dialog(visible = true, onDismissRequest = onDismiss) {
-        // 圆形表盘上普通 Column 不可滚动，标题和底部「创建分享」按钮会被屏幕上下边缘裁掉、点不到。
-        // 改用 ScalingLazyColumn 支持滚轮；上下留 contentPadding，让首尾项能滚到表盘中央完整显示。
-        ScalingLazyColumn(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            item { Text("创建分享", style = MaterialTheme.typography.titleMedium) }
-            item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PanChip("1天", iconRes = R.drawable.ic_win11_recent, selected = period == 1) { period = 1 }
-                    PanChip("7天", iconRes = R.drawable.ic_win11_recent, selected = period == 7) { period = 7 }
-                    PanChip("30天", iconRes = R.drawable.ic_win11_recent, selected = period == 30) { period = 30 }
-                    PanChip("永久", iconRes = R.drawable.ic_win11_check, selected = period == 0) { period = 0 }
+        GlassDialogSurface {
+            // 圆形表盘上普通 Column 不可滚动，标题和底部「创建分享」按钮会被屏幕上下边缘裁掉、点不到。
+            // 改用 ScalingLazyColumn 支持滚轮；上下留 contentPadding，让首尾项能滚到表盘中央完整显示。
+            ScalingLazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                item { Text(tx("创建分享"), style = MaterialTheme.typography.titleMedium) }
+                item {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        PanChip(tx("1天"), iconRes = R.drawable.ic_win11_recent, selected = period == 1) { period = 1 }
+                        PanChip(tx("7天"), iconRes = R.drawable.ic_win11_recent, selected = period == 7) { period = 7 }
+                        PanChip(tx("30天"), iconRes = R.drawable.ic_win11_recent, selected = period == 30) { period = 30 }
+                        PanChip(tx("永久"), iconRes = R.drawable.ic_win11_check, selected = period == 0) { period = 0 }
+                    }
                 }
-            }
-            item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PanChip("公开", iconRes = R.drawable.ic_win11_globe, selected = !withPwd) { withPwd = false }
-                    PanChip("加密", iconRes = R.drawable.ic_win11_lock, selected = withPwd) { withPwd = true }
+                item {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        PanChip(tx("公开"), iconRes = R.drawable.ic_win11_globe, selected = !withPwd) { withPwd = false }
+                        PanChip(tx("加密"), iconRes = R.drawable.ic_win11_lock, selected = withPwd) { withPwd = true }
+                    }
                 }
-            }
-            item {
-                Button(onClick = { if (withPwd) pwdInput() else onCreate(null, period) }, modifier = Modifier.fillMaxWidth().iosPress()) {
-                    Text(if (withPwd) "设置提取码并创建" else "创建分享")
+                item {
+                    Button(onClick = { if (withPwd) pwdInput() else onCreate(null, period) }, modifier = Modifier.fillMaxWidth().iosPress()) {
+                        Text(if (withPwd) tx("设置提取码并创建") else tx("创建分享"))
+                    }
                 }
             }
         }

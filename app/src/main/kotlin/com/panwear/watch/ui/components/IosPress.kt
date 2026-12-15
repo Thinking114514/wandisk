@@ -17,19 +17,20 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 
-/** 全局「弹弹拉满」开关：关闭=默认手感，开启=按压与滑块的形变、回弹全部加大。 */
+/** 全局「弹弹拉满」开关：关闭=默认手感，开启=按钮摊开幅度与松手回弹加大（滑条/分段开关不受影响）。 */
 val LocalBouncy = compositionLocalOf { false }
 
 /**
- * iOS 式按钮按压反馈：按下迅速缩小并轻微变暗，松手用低阻尼 spring 过冲弹回原尺寸。
+ * 液体式按压反馈：按下时像水滴被按扁——横向铺开、纵向压扁（近似体积守恒），
+ * 松手用低阻尼 spring 带过冲弹回原状。
  *
  * 只「观察」指针事件（Initial pass），不消费、不拦截点击，
  * 因此可以直接叠在任何 Button / Card / clickable 的 Modifier 上，不影响原有行为。
  *
- * @param pressedScale 按下时的缩放比例（0.94 ≈ iOS 手感）
+ * @param pressedScale 摊开基准：值越小摊得越开（0.96 轻摊 / 0.90 标准 / 0.9 以下更开）
  * @param pressedAlpha 按下时的透明度（轻微变暗，1f 表示不变暗）
  *
- * 设置里「弹弹拉满」开启时，按下幅度与回弹过冲自动加大，无需改调用点。
+ * 设置里「弹弹拉满」开启时，摊开幅度与回弹过冲自动加大，无需改调用点。
  */
 fun Modifier.iosPress(
     pressedScale: Float = 0.90f,
@@ -37,48 +38,37 @@ fun Modifier.iosPress(
 ): Modifier = composed {
     var pressed by remember { mutableStateOf(false) }
     val bouncy = LocalBouncy.current
-    // 拉满档：压得更狠、挤压更强、松手阻尼更低（过冲更明显、晃得更久）。
-    val targetScale = if (pressed) {
-        if (bouncy) 1f - (1f - pressedScale) * 2.7f else pressedScale
-    } else 1f
-    val squashTarget = if (pressed) (if (bouncy) 0.86f else 0.97f) else 1f
-    // 按下：快速临界阻尼压到位（不弹）；松手：中等阻尼 + 中低刚度 spring。
+    // 摊开幅度：pressedScale 越小铺得越开；拉满档放大到 2.2 倍。
+    val amp = (1f - pressedScale).coerceIn(0.02f, 0.2f) * (if (bouncy) 2.2f else 1f)
+    val spreadX = if (pressed) 1f + amp else 1f
+    // 纵向压扁约为横向摊开的 0.75，近似体积守恒，像液体往两边摊。
+    val spreadY = if (pressed) 1f - amp * 0.75f else 1f
+
+    // 按下：高刚度临界阻尼快速铺开到位（不在按住期间晃）；松手：低阻尼 spring 过冲回弹。
     val releaseSpring = spring<Float>(
-        dampingRatio = if (bouncy) 0.13f else 0.5f,
-        stiffness = if (bouncy) Spring.StiffnessLow else Spring.StiffnessMediumLow,
+        dampingRatio = if (bouncy) 0.28f else 0.42f,
+        stiffness = Spring.StiffnessMediumLow,
     )
-    val scale by animateFloatAsState(
-        targetValue = targetScale,
-        animationSpec = if (pressed) {
-            spring(dampingRatio = 1f, stiffness = Spring.StiffnessHigh)
-        } else {
-            releaseSpring
-        },
-        label = "iosPressScale",
+    val pressSpring = spring<Float>(dampingRatio = 1f, stiffness = Spring.StiffnessHigh)
+    val sx by animateFloatAsState(
+        targetValue = spreadX,
+        animationSpec = if (pressed) pressSpring else releaseSpring,
+        label = "iosPressSpreadX",
     )
-    // 轻微挤压：按下时纵向比横向多压一点，松手一起回弹；幅度收小，不再夸张变形。
-    val squash by animateFloatAsState(
-        targetValue = squashTarget,
-        animationSpec = if (pressed) {
-            spring(dampingRatio = 1f, stiffness = Spring.StiffnessHigh)
-        } else {
-            releaseSpring
-        },
-        label = "iosPressSquash",
+    val sy by animateFloatAsState(
+        targetValue = spreadY,
+        animationSpec = if (pressed) pressSpring else releaseSpring,
+        label = "iosPressSpreadY",
     )
     val alpha by animateFloatAsState(
         targetValue = if (pressed) pressedAlpha else 1f,
-        animationSpec = if (pressed) {
-            spring(dampingRatio = 1f, stiffness = Spring.StiffnessHigh)
-        } else {
-            releaseSpring
-        },
+        animationSpec = if (pressed) pressSpring else releaseSpring,
         label = "iosPressAlpha",
     )
     this
         .graphicsLayer {
-            scaleX = scale / squash
-            scaleY = scale * squash
+            scaleX = sx
+            scaleY = sy
             this.alpha = alpha
         }
         .pointerInput(Unit) {
@@ -87,7 +77,7 @@ fun Modifier.iosPress(
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 pressed = true
                 try {
-                    // 等抬起或手势取消（滚动/划走）；长按期间保持按下态，与 iOS 一致。
+                    // 等抬起或手势取消（滚动/划走）；长按期间保持摊开态，与 iOS 一致。
                     waitForUpOrCancellation(pass = PointerEventPass.Initial)
                 } finally {
                     pressed = false

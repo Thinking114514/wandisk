@@ -43,6 +43,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
+import com.panwear.watch.ui.i18n.tx
 
 data class BrowseUiState(
     // 哨兵：初始为空串表示「尚未定位到任何目录」。
@@ -152,13 +153,13 @@ class BrowseViewModel @Inject constructor(
     fun createFolder(name: String) = viewModelScope.launch {
         val path = joinPath(_state.value.path, name)
         runCatching { repository.createFolder(path) }
-            .onSuccess { _messages.emit("已创建 $name"); refresh() }
+            .onSuccess { _messages.emit(tx("已创建 {0}", name)); refresh() }
             .onFailure { _messages.emit(BaiduErrorMapper.toUi(it).message) }
     }
 
     fun rename(item: PanItem, newName: String) = viewModelScope.launch {
         runCatching { repository.rename(item.path, newName) }
-            .onSuccess { _messages.emit("已重命名"); refresh() }
+            .onSuccess { _messages.emit(tx("已重命名")); refresh() }
             .onFailure { _messages.emit(BaiduErrorMapper.toUi(it).message) }
     }
 
@@ -166,25 +167,25 @@ class BrowseViewModel @Inject constructor(
         val items = _state.value.items.filter { it.fsId in _state.value.selection }
         if (items.isEmpty()) return@launch
         runCatching { repository.delete(items.map { it.path }) }
-            .onSuccess { _messages.emit("已删除到回收站"); clearSelection(); refresh() }
+            .onSuccess { _messages.emit(tx("已删除到回收站")); clearSelection(); refresh() }
             .onFailure { _messages.emit(BaiduErrorMapper.toUi(it).message) }
     }
 
     fun moveSelected(dest: String) = viewModelScope.launch {
         val items = _state.value.items.filter { it.fsId in _state.value.selection }
-        if (items.isEmpty()) { _messages.emit("请先选中文件"); return@launch }
+        if (items.isEmpty()) { _messages.emit(tx("请先选中文件")); return@launch }
         val target = normalizeDir(dest)
         runCatching { repository.move(items.map { it.path }, target) }
-            .onSuccess { _messages.emit("已移动 ${items.size} 项到 $target"); clearSelection(); refresh() }
+            .onSuccess { _messages.emit(tx("已移动 {0} 项到 {1}", items.size, target)); clearSelection(); refresh() }
             .onFailure { _messages.emit(BaiduErrorMapper.toUi(it).message) }
     }
 
     fun copySelected(dest: String) = viewModelScope.launch {
         val items = _state.value.items.filter { it.fsId in _state.value.selection }
-        if (items.isEmpty()) { _messages.emit("请先选中文件"); return@launch }
+        if (items.isEmpty()) { _messages.emit(tx("请先选中文件")); return@launch }
         val target = normalizeDir(dest)
         runCatching { repository.copy(items.map { it.path }, target) }
-            .onSuccess { _messages.emit("已复制 ${items.size} 项到 $target"); clearSelection(); refresh() }
+            .onSuccess { _messages.emit(tx("已复制 {0} 项到 {1}", items.size, target)); clearSelection(); refresh() }
             .onFailure { _messages.emit(BaiduErrorMapper.toUi(it).message) }
     }
 
@@ -192,7 +193,7 @@ class BrowseViewModel @Inject constructor(
         // localDir 即目标目录（空则用默认下载目录）；enqueueDownload 内部会拼文件名，
         // 切勿在此再次拼 item.name，否则会得到 ".../文件名/文件名" 的死路径。
         val id = scheduler.enqueueDownload(item.path, item.name, localDir, item.size, item.fsId)
-        _messages.emit("已加入下载队列 #$id")
+        _messages.emit(tx("已加入下载队列 #{0}", id))
     }
 
     fun share(fsIds: List<Long>, password: String?, periodDays: Int) = viewModelScope.launch {
@@ -200,7 +201,7 @@ class BrowseViewModel @Inject constructor(
             .onSuccess {
                 // 有提取码时拼到链接后，用户能直接复制完整分享链接。
                 val full = if (it.password.isNullOrBlank()) it.link else "${it.link}?pwd=${it.password}"
-                _messages.emit("分享成功：$full")
+                _messages.emit(tx("分享成功：{0}", full))
             }
             .onFailure { _messages.emit(BaiduErrorMapper.toUi(it).message) }
     }
@@ -306,7 +307,7 @@ class PreviewViewModel @Inject constructor(
                 // 子目录列出为空：百度 web 端对部分子路径确实无法在线列出。
                 // 明确引导用户用解压，而不是显示误导性的「压缩包内没有文件」。
                 if (!atRoot && list.isEmpty()) {
-                    _messages.emit("此文件夹云端无法在线列出，请用「解压到网盘」查看")
+                    _messages.emit(tx("此文件夹云端无法在线列出，请用「解压到网盘」查看"))
                 }
                 _state.value = _state.value.copy(
                     archiveEntries = list,
@@ -324,7 +325,7 @@ class PreviewViewModel @Inject constructor(
                     archiveBrowseSupported = atRoot,
                     error = if (atRoot) BaiduErrorMapper.toUi(e) else null,
                 )
-                if (!atRoot) _messages.emit("该目录暂不支持在线浏览，请解压后查看")
+                if (!atRoot) _messages.emit(tx("该目录暂不支持在线浏览，请解压后查看"))
             }
     }
 
@@ -461,7 +462,7 @@ class PreviewViewModel @Inject constructor(
         runCatching { repository.unzip(item.path, destDir) }
             .onSuccess { id ->
                 _state.value = _state.value.copy(unzipTask = UnzipTask(id, "running"))
-                _messages.emit("已提交解压任务 #$id")
+                _messages.emit(tx("已提交解压任务 #{0}", id))
                 pollUnzip(id)
             }
             .onFailure {
@@ -481,7 +482,7 @@ class PreviewViewModel @Inject constructor(
                 consecutiveFailures++
                 // 连续 6 次查询失败（≈12s），多半是风控或接口不可用：停止无意义轮询，给出明确、不吓人的提示。
                 if (consecutiveFailures >= 6) {
-                    _messages.emit("解压已提交到网盘，请稍后到目标目录查看结果")
+                    _messages.emit(tx("解压已提交到网盘，请稍后到目标目录查看结果"))
                     return // 非局部返回，直接退出 pollUnzip（repeat 是 inline）
                 }
                 return@repeat
@@ -490,23 +491,23 @@ class PreviewViewModel @Inject constructor(
             _state.value = _state.value.copy(unzipTask = r)
             when (r.status.lowercase()) {
                 "success" -> {
-                    _messages.emit("解压完成，文件已存入网盘")
+                    _messages.emit(tx("解压完成，文件已存入网盘"))
                     return
                 }
                 "failed" -> {
-                    _messages.emit("解压失败：${r.error ?: "请稍后重试"}")
+                    _messages.emit(tx("解压失败：{0}", r.error ?: tx("请稍后重试")))
                     return
                 }
             }
         }
-        _messages.emit("解压已提交到网盘，请稍后到目标目录查看结果")
+        _messages.emit(tx("解压已提交到网盘，请稍后到目标目录查看结果"))
     }
 
     /** 手表本地下载（替代旧「发送到手机」）：走 WorkManager 断点续传队列。 */
     fun download(item: PanItem) = viewModelScope.launch {
         val dir = settings.settings.first().downloadDir
         val id = scheduler.enqueueDownload(item.path, item.name, dir, item.size, item.fsId)
-        _messages.emit("已加入下载队列 #$id")
+        _messages.emit(tx("已加入下载队列 #{0}", id))
     }
 }
 

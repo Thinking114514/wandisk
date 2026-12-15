@@ -1,6 +1,7 @@
 package com.panwear.watch.util
 
 import com.panwear.watch.data.model.PanCategory
+import com.panwear.watch.ui.i18n.tx
 import com.panwear.watch.data.model.PanItem
 import java.time.Instant
 import java.time.ZoneId
@@ -26,23 +27,23 @@ fun formatBytes(bytes: Long): String {
 fun formatSpeed(bytesPerSec: Long): String = if (bytesPerSec <= 0) "…" else "${formatBytes(bytesPerSec)}/s"
 
 fun formatDate(epochSeconds: Long): String {
-    if (epochSeconds <= 0) return "未知时间"
+    if (epochSeconds <= 0) return tx("未知时间")
     return dateFmt.format(Instant.ofEpochSecond(epochSeconds).atZone(ZoneId.systemDefault()))
 }
 
 fun formatDateShort(epochSeconds: Long): String {
-    if (epochSeconds <= 0) return "未知"
+    if (epochSeconds <= 0) return tx("未知")
     return shortDateFmt.format(Instant.ofEpochSecond(epochSeconds).atZone(ZoneId.systemDefault()))
 }
 
 fun relativeTime(epochMillis: Long): String {
-    if (epochMillis <= 0) return "刚刚"
+    if (epochMillis <= 0) return tx("刚刚")
     val delta = abs(System.currentTimeMillis() - epochMillis)
     return when {
-        delta < 60_000 -> "刚刚"
-        delta < 3_600_000 -> "${delta / 60_000} 分钟前"
-        delta < 86_400_000 -> "${delta / 3_600_000} 小时前"
-        delta < 30L * 86_400_000 -> "${delta / 86_400_000} 天前"
+        delta < 60_000 -> tx("刚刚")
+        delta < 3_600_000 -> tx("{0} 分钟前", delta / 60_000)
+        delta < 86_400_000 -> tx("{0} 小时前", delta / 3_600_000)
+        delta < 30L * 86_400_000 -> tx("{0} 天前", delta / 86_400_000)
         else -> formatDateShort(epochMillis / 1000)
     }
 }
@@ -74,7 +75,7 @@ fun categoryFor(name: String, isDir: Boolean, remoteCategory: Int = -1): PanCate
 }
 
 fun itemSubtitle(item: PanItem): String = when {
-    item.isDir -> "文件夹 · ${formatDate(item.modifiedAt)}"
+    item.isDir -> tx("文件夹 · {0}", formatDate(item.modifiedAt))
     item.category == PanCategory.IMAGE -> "${formatBytes(item.size)} · ${formatDate(item.modifiedAt)}"
     else -> "${formatBytes(item.size)} · ${formatDate(item.modifiedAt)}"
 }
@@ -100,7 +101,7 @@ fun parentPath(path: String): String? {
 
 fun breadcrumb(path: String): String {
     val p = normalizeDir(path)
-    if (p == "/") return "根目录"
+    if (p == "/") return tx("根目录")
     val segments = p.trim('/').split('/')
     return if (segments.size <= 2) p else "…/" + segments.takeLast(2).joinToString("/")
 }

@@ -1,6 +1,7 @@
 package com.panwear.watch.ui.screens
 
 import com.panwear.watch.R
+import com.panwear.watch.ui.i18n.tx
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -53,9 +54,9 @@ fun TransfersScreen(
     val listState = rememberScalingLazyListState()
     PanScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
-            item { Text("传输队列", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
-            item { PanChip("上传文件", iconRes = R.drawable.ic_win11_upload, selected = true, modifier = Modifier.fillMaxWidth()) { onUpload() } }
-            if (tasks.isEmpty()) item { EmptyState("暂无传输任务") }
+            item { Text(tx("传输队列"), style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
+            item { PanChip(tx("上传文件"), iconRes = R.drawable.ic_win11_upload, selected = true, modifier = Modifier.fillMaxWidth()) { onUpload() } }
+            if (tasks.isEmpty()) item { EmptyState(tx("暂无传输任务")) }
             else items(tasks.size, key = { tasks[it].id }) { i -> TaskRow(tasks[i], vm) }
         }
     }
@@ -79,19 +80,19 @@ private fun TaskRow(t: TransferTask, vm: TransfersViewModel) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
             when (t.status) {
                 TransferStatus.RUNNING, TransferStatus.QUEUED -> {
-                    PanChip("暂停", iconRes = R.drawable.ic_win11_pause) { vm.pause(t.id) }
-                    PanChip("取消", iconRes = R.drawable.ic_win11_close) { vm.cancel(t.id) }
+                    PanChip(tx("暂停"), iconRes = R.drawable.ic_win11_pause) { vm.pause(t.id) }
+                    PanChip(tx("取消"), iconRes = R.drawable.ic_win11_close) { vm.cancel(t.id) }
                 }
                 TransferStatus.PAUSED -> {
-                    PanChip("继续", iconRes = R.drawable.ic_win11_play, selected = true) { vm.resume(t.id) }
-                    PanChip("取消", iconRes = R.drawable.ic_win11_close) { vm.cancel(t.id) }
+                    PanChip(tx("继续"), iconRes = R.drawable.ic_win11_play, selected = true) { vm.resume(t.id) }
+                    PanChip(tx("取消"), iconRes = R.drawable.ic_win11_close) { vm.cancel(t.id) }
                 }
                 TransferStatus.FAILED -> {
-                    PanChip("重试", iconRes = R.drawable.ic_win11_refresh, selected = true) { vm.resume(t.id) }
-                    PanChip("删除", iconRes = R.drawable.ic_win11_delete) { vm.remove(t.id) }
+                    PanChip(tx("重试"), iconRes = R.drawable.ic_win11_refresh, selected = true) { vm.resume(t.id) }
+                    PanChip(tx("删除"), iconRes = R.drawable.ic_win11_delete) { vm.remove(t.id) }
                 }
-                TransferStatus.COMPLETED -> PanChip("删除", iconRes = R.drawable.ic_win11_delete) { vm.remove(t.id) }
-                TransferStatus.CANCELLED -> PanChip("删除", iconRes = R.drawable.ic_win11_delete) { vm.remove(t.id) }
+                TransferStatus.COMPLETED -> PanChip(tx("删除"), iconRes = R.drawable.ic_win11_delete) { vm.remove(t.id) }
+                TransferStatus.CANCELLED -> PanChip(tx("删除"), iconRes = R.drawable.ic_win11_delete) { vm.remove(t.id) }
             }
         }
     }

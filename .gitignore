@@ -13,3 +13,8 @@ app/build
 
 /phone/build
 .kotlin
+
+# 构建产物与发布归档不入库（仅源码+文档）
+产物/
+更新发布/
+*.apk

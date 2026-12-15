@@ -1,6 +1,7 @@
 package com.panwear.watch.ui.login
 
 import com.panwear.watch.R
+import com.panwear.watch.ui.i18n.tx
 import com.panwear.watch.ui.components.RoundToast
 
 import android.annotation.SuppressLint
@@ -87,7 +88,7 @@ class WatchWebLoginActivity : ComponentActivity() {
             textSize = 11f
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(8), dp(20), dp(6))
-            text = "正在打开百度登录页…"
+            text = tx("正在打开百度登录页…")
         }
         root.addView(progressBar, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -100,7 +101,7 @@ class WatchWebLoginActivity : ComponentActivity() {
         setContentView(root)
 
         if (savedInstanceState != null && savedInstanceState.getBoolean(KEY_SAVED, false)) {
-            log("上次会话已保存凭证，直接返回")
+            log(tx("上次会话已保存凭证，直接返回"))
             finish()
             return
         }
@@ -108,25 +109,25 @@ class WatchWebLoginActivity : ComponentActivity() {
         val created = runCatching { createWebView() }
         if (created.isFailure) {
             val e = created.exceptionOrNull()
-            log("WebView 创建失败: $e → 本机无浏览器组件，提示改用粘贴登录")
+            log(tx("WebView 创建失败: {0} → 本机无浏览器组件，提示改用粘贴登录", e))
             showFatal(
-                title = "无法在手表内网页登录",
+                title = tx("无法在手表内网页登录"),
                 e = e,
-                guidance = "本机缺少系统 WebView 组件。\n请返回，改用「粘贴 BDUSS / STOKEN」登录。",
+                guidance = tx("本机缺少系统 WebView 组件。\n请返回，改用「粘贴 BDUSS / STOKEN」登录。"),
             )
             return
         }
-        log("WebView 创建成功")
+        log(tx("WebView 创建成功"))
 
         runCatching { CookieManager.getInstance().setAcceptCookie(true) }
-            .onFailure { log("setAcceptCookie 失败: ${it.message}") }
+            .onFailure { log(tx("setAcceptCookie 失败: {0}", it.message)) }
 
         val loadResult = runCatching { web?.loadUrl(LOGIN_URL) }
         if (loadResult.isFailure) {
-            log("loadUrl 失败: ${loadResult.exceptionOrNull()}")
-            showFatal("页面加载失败", loadResult.exceptionOrNull())
+            log(tx("loadUrl 失败: {0}", loadResult.exceptionOrNull()))
+            showFatal(tx("页面加载失败"), loadResult.exceptionOrNull())
         } else {
-            log("loadUrl($LOGIN_URL) 已发起")
+            log(tx("loadUrl({0}) 已发起", LOGIN_URL))
         }
     }
 
@@ -170,7 +171,7 @@ class WatchWebLoginActivity : ComponentActivity() {
                 super.onReceivedError(view, request, error)
                 log("onReceivedError main=${request.isForMainFrame} code=${error.errorCode} desc=${error.description}")
                 if (request.isForMainFrame) {
-                    showFatal("页面加载失败", RuntimeException("code=${error.errorCode} desc=${error.description} url=${request.url}"))
+                    showFatal(tx("页面加载失败"), RuntimeException("code=${error.errorCode} desc=${error.description} url=${request.url}"))
                 }
             }
 
@@ -178,7 +179,7 @@ class WatchWebLoginActivity : ComponentActivity() {
                 super.onReceivedHttpError(view, request, errorResponse)
                 log("onReceivedHttpError main=${request.isForMainFrame} status=${errorResponse.statusCode}")
                 if (request.isForMainFrame) {
-                    statusView.text = "登录页返回 HTTP ${errorResponse.statusCode}，点下方「重试」。"
+                    statusView.text = tx("登录页返回 HTTP {0}，点下方「重试」。", errorResponse.statusCode)
                 }
             }
 
@@ -186,7 +187,7 @@ class WatchWebLoginActivity : ComponentActivity() {
                 log("onRenderProcessGone detail=$detail")
                 // 必须把死亡的 WebView 移出视图树，否则框架绘制死视图会直接崩溃。
                 runCatching { (view.parent as? ViewGroup)?.removeView(view) }
-                showFatal("登录页被系统终止", RuntimeException("renderProcessGone"))
+                showFatal(tx("登录页被系统终止"), RuntimeException("renderProcessGone"))
                 return true
             }
         }
@@ -224,16 +225,16 @@ class WatchWebLoginActivity : ComponentActivity() {
         if (saved) return
         val cookie = runCatching {
             CookieManager.getInstance().getCookie("https://pan.baidu.com/")
-        }.onFailure { log("getCookie 失败($from): ${it.message}") }.getOrNull() ?: return
+        }.onFailure { log(tx("getCookie 失败({0}): {1}", from, it.message)) }.getOrNull() ?: return
         val bduss = cookie.param("BDUSS") ?: run {
             if (from == "onPageFinished") {
                 val names = cookie.split(";").mapNotNull { it.trim().substringBefore('=').takeIf { k -> k.isNotBlank() } }
-                log("未捕获 BDUSS($from)，现有 Cookie 键: $names")
+                log(tx("未捕获 BDUSS({0})，现有 Cookie 键: {1}", from, names))
             }
             return
         }
         val stoken = cookie.param("STOKEN")
-        log("捕获 BDUSS($from) len=${bduss.length} stoken=${stoken != null}")
+        log(tx("捕获 BDUSS({0}) len={1} stoken={2}", from, bduss.length, stoken != null))
         onCredentialsCaptured(bduss, stoken)
     }
 
@@ -243,15 +244,15 @@ class WatchWebLoginActivity : ComponentActivity() {
         saved = true
         runCatching { tokenStore.saveCookie(bduss, stoken) }
             .onSuccess {
-                log("凭证已加密保存，1.5s 后返回")
-                statusView.text = "登录成功，正在返回…"
-                RoundToast.showOn(root, "登录成功")
+                log(tx("凭证已加密保存，1.5s 后返回"))
+                statusView.text = tx("登录成功，正在返回…")
+                RoundToast.showOn(root, tx("登录成功"))
                 Handler(Looper.getMainLooper()).postDelayed({ finish() }, 1500)
             }
             .onFailure { e ->
                 saved = false
-                log("保存凭证失败: $e")
-                showFatal("凭证保存失败", e)
+                log(tx("保存凭证失败: {0}", e))
+                showFatal(tx("凭证保存失败"), e)
             }
     }
 
@@ -298,7 +299,7 @@ class WatchWebLoginActivity : ComponentActivity() {
         ))
 
         box.addView(TextView(this).apply {
-            text = guidance ?: "可到「设置 → 关于」查看登录日志定位原因。"
+            text = guidance ?: tx("可到「设置 → 关于」查看登录日志定位原因。")
             setTextColor(Color.parseColor("#C6C6C6"))
             textSize = 11f
             gravity = Gravity.CENTER
@@ -309,7 +310,7 @@ class WatchWebLoginActivity : ComponentActivity() {
 
         // 主操作：直接回登录页改用粘贴登录（finish 后由登录页接手）。
         box.addView(Button(this).apply {
-            text = "返回并粘贴登录"
+            text = tx("返回并粘贴登录")
             textSize = 11f
             isAllCaps = false
             setTextColor(Color.BLACK)
@@ -324,7 +325,7 @@ class WatchWebLoginActivity : ComponentActivity() {
 
         // 次操作：重试一次（例如临时性渲染进程崩溃）。缺 WebView 是固件能力缺失，重试无意义。
         if (guidance == null) box.addView(Button(this).apply {
-            text = "重试"
+            text = tx("重试")
             textSize = 11f
             isAllCaps = false
             setTextColor(Color.parseColor("#C6C6C6"))

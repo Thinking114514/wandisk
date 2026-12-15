@@ -1,7 +1,9 @@
 package com.panwear.watch.ui.screens
 
 import com.panwear.watch.R
+import com.panwear.watch.ui.i18n.tx
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -35,14 +37,25 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryVi
     val list by vm.favorites.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
     PanScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
-        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
-            item { Text("收藏", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
-            if (list.isEmpty()) item { EmptyState("还没有收藏") }
+        ScalingLazyColumn(
+            state = listState,
+            contentPadding = padding,
+            modifier = Modifier.fillMaxWidth(),
+            // 卡片一层层贴着、中间只有 2dp 缝，玻璃卡相贴会连成一片，看不出是几条。
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            item { Text(tx("收藏"), style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
+            if (list.isEmpty()) item { EmptyState(tx("还没有收藏")) }
             else items(list.size, key = { list[it].fsId }) { i ->
                 val r = list[i]
                 val item = r.toPanItem()
-                SwipeToDismissItem(onDismissed = { vm.removeFavorite(r.fsId) }) {
-                    PanListItem(item = item, onClick = { onOpen(item) }, modifier = Modifier.padding(horizontal = 6.dp))
+                // 内边距放在 SwipeToDismissItem 上而不是卡片上：滑动删除的 scrim 铺满整个内容槽，
+                // 只给卡片内缩的话，scrim 会在卡片外面露一圈（就是那圈黑色直角边）。
+                SwipeToDismissItem(
+                    onDismissed = { vm.removeFavorite(r.fsId) },
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                ) {
+                    PanListItem(item = item, onClick = { onOpen(item) })
                 }
             }
         }
@@ -55,13 +68,19 @@ fun RecentsScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryView
     var undo by remember { mutableStateOf<RecentRecord?>(null) }
     val listState = rememberScalingLazyListState()
     PanScreenScaffold(scrollState = listState, edgeButton = { EdgeBack(onBack) }) { padding ->
-        ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
-            item { Text("最近访问", style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
-            item { PanChip("清空记录", iconRes = R.drawable.ic_win11_delete, onClick = { vm.clearRecents() }, modifier = Modifier.padding(horizontal = 12.dp)) }
+        ScalingLazyColumn(
+            state = listState,
+            contentPadding = padding,
+            modifier = Modifier.fillMaxWidth(),
+            // 卡片一层层贴着、中间只有 2dp 缝，玻璃卡相贴会连成一片，看不出是几条。
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            item { Text(tx("最近访问"), style = MaterialTheme.typography.titleLarge, color = Lime, modifier = Modifier.padding(horizontal = 12.dp)) }
+            item { PanChip(tx("清空记录"), iconRes = R.drawable.ic_win11_delete, onClick = { vm.clearRecents() }, modifier = Modifier.padding(horizontal = 12.dp)) }
             if (undo != null) {
                 item {
                     PanChip(
-                        "撤销删除",
+                        tx("撤销删除"),
                         iconRes = R.drawable.ic_win11_restore,
                         selected = true,
                         onClick = { vm.restoreRecent(undo!!.toPanItem()); undo = null },
@@ -69,12 +88,15 @@ fun RecentsScreen(onBack: () -> Unit, onOpen: (PanItem) -> Unit, vm: LibraryView
                     )
                 }
             }
-            if (list.isEmpty()) item { EmptyState("还没有打开记录") }
+            if (list.isEmpty()) item { EmptyState(tx("还没有打开记录")) }
             else items(list.size, key = { list[it].fsId }) { i ->
                 val r = list[i]
                 val item = r.toPanItem()
-                SwipeToDismissItem(onDismissed = { vm.removeRecent(r.fsId); undo = r }) {
-                    PanListItem(item = item, onClick = { onOpen(item) }, modifier = Modifier.padding(horizontal = 6.dp))
+                SwipeToDismissItem(
+                    onDismissed = { vm.removeRecent(r.fsId); undo = r },
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                ) {
+                    PanListItem(item = item, onClick = { onOpen(item) })
                 }
             }
         }

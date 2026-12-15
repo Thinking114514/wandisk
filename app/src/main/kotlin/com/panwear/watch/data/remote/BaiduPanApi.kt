@@ -32,6 +32,7 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.pow
+import com.panwear.watch.ui.i18n.tx
 
 /**
  * 所有百度接口的收敛层：公共参数、UA/Referer/Cookie 组装、错误码映射、
@@ -93,7 +94,7 @@ class BaiduPanApi @Inject constructor(
                     last = e
                 }
             }
-            throw (last ?: IOException("网络请求失败"))
+            throw (last ?: IOException(tx("网络请求失败")))
         }
     }
 
@@ -125,7 +126,7 @@ class BaiduPanApi @Inject constructor(
                     last = e
                 }
             }
-            throw (last ?: IOException("网络请求失败"))
+            throw (last ?: IOException(tx("网络请求失败")))
         }
     }
 
@@ -332,7 +333,7 @@ class BaiduPanApi @Inject constructor(
                     last = e
                 }
             }
-            throw (last ?: IOException("网络请求失败"))
+            throw (last ?: IOException(tx("网络请求失败")))
         }
     }
 
@@ -515,7 +516,7 @@ class BaiduPanApi @Inject constructor(
         if (!resp.isSuccessful) {
             val code = resp.code
             resp.close()
-            throw IOException("文档预览下载失败（HTTP $code）")
+            throw IOException(tx("文档预览下载失败（HTTP {0}）", code))
         }
         resp.body?.use { body ->
             val src = body.source()
@@ -528,14 +529,14 @@ class BaiduPanApi @Inject constructor(
             }
             return@withContext buffer.readByteArray()
         }
-        throw IOException("无法读取文档内容")
+        throw IOException(tx("无法读取文档内容"))
     }
 
     /**
      * 文档过大，超出在线预览上限。单独成类，便于 UI 区分并引导「下载后查看」，
      * 而不是误报成网络断开。
      */
-    class DocTooLargeException(val sizeBytes: Long) : IOException("文档过大，超出在线预览上限")
+    class DocTooLargeException(val sizeBytes: Long) : IOException(tx("文档过大，超出在线预览上限"))
 
     /**
      * 文档预览专用：流式下载到目标文件（不全量读进内存，避免手表 OOM），
@@ -556,7 +557,7 @@ class BaiduPanApi @Inject constructor(
                 if (!resp.isSuccessful) {
                     val code = resp.code
                     resp.close()
-                    throw IOException("文档下载失败（HTTP $code）")
+                    throw IOException(tx("文档下载失败（HTTP {0}）", code))
                 }
                 resp.body?.use { body ->
                     // 提前识别超大文件，避免浪费流量下载几十 MB 后才发现打不开。
@@ -575,12 +576,12 @@ class BaiduPanApi @Inject constructor(
                             remaining -= n
                         }
                         out.flush()
-                        if (total <= 0L) throw IOException("文档内容为空")
+                        if (total <= 0L) throw IOException(tx("文档内容为空"))
                         apiLog.append("previewDoc", "第 ${attempt + 1} 次下载成功 bytes=$total")
                         return@withContext total
                     }
                 }
-                throw IOException("无法读取文档内容")
+                throw IOException(tx("无法读取文档内容"))
             } catch (e: DocTooLargeException) {
                 throw e // 超大文件不重试，直接上抛引导下载
             } catch (e: IOException) {
@@ -588,7 +589,7 @@ class BaiduPanApi @Inject constructor(
                 apiLog.append("previewDoc", "第 ${attempt + 1} 次失败: ${e.message}")
             }
         }
-        throw lastError ?: IOException("文档下载失败")
+        throw lastError ?: IOException(tx("文档下载失败"))
     }
 
     // ---------- 分享 ----------
@@ -765,7 +766,7 @@ class BaiduPanApi @Inject constructor(
             }
             return@withContext buffer.readUtf8()
         }
-        throw IOException("无法读取文件内容")
+        throw IOException(tx("无法读取文件内容"))
     }
 
     /**
@@ -791,7 +792,7 @@ class BaiduPanApi @Inject constructor(
             }
             return@withContext buffer.readByteArray()
         }
-        throw IOException("无法读取图片内容")
+        throw IOException(tx("无法读取图片内容"))
     }
 
     // ---------- 上传 ----------

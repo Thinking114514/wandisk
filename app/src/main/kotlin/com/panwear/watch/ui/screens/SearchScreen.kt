@@ -1,6 +1,7 @@
 package com.panwear.watch.ui.screens
 
 import com.panwear.watch.R
+import com.panwear.watch.ui.i18n.tx
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,7 +40,7 @@ fun SearchScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val listState = rememberScalingLazyListState()
-    val input = rememberRemoteInputLauncher("搜索文件名") { vm.search(it) }
+    val input = rememberRemoteInputLauncher(tx("搜索文件名")) { vm.search(it) }
 
     LaunchedEffect(Unit) { vm.consumePending() }
 
@@ -47,19 +48,19 @@ fun SearchScreen(
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Text("搜索", style = MaterialTheme.typography.titleLarge, color = Lime)
+                    Text(tx("搜索"), style = MaterialTheme.typography.titleLarge, color = Lime)
                     if (state.query.isNotBlank()) Text("“${state.query}”", style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFFA8A8A0), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                        PanChip("键盘输入", iconRes = R.drawable.ic_win11_keyboard) { input() }
-                        PanChip("语音输入", iconRes = R.drawable.ic_win11_mic, selected = true) { input() }
+                        PanChip(tx("键盘输入"), iconRes = R.drawable.ic_win11_keyboard) { input() }
+                        PanChip(tx("语音输入"), iconRes = R.drawable.ic_win11_mic, selected = true) { input() }
                     }
                     Spacer(Modifier.height(8.dp))
                 }
             }
             when {
-                state.isLoading -> item { LoadingState("搜索中…") }
-                state.error != null -> item { ErrorState((state.error?.message ?: "出错了"), onRetry = { vm.search(state.query) }) }
-                state.items.isEmpty() && state.query.isNotBlank() -> item { EmptyState("没有找到匹配项") }
+                state.isLoading -> item { LoadingState(tx("搜索中…")) }
+                state.error != null -> item { ErrorState((state.error?.message ?: tx("出错了")), onRetry = { vm.search(state.query) }) }
+                state.items.isEmpty() && state.query.isNotBlank() -> item { EmptyState(tx("没有找到匹配项")) }
                 else -> items(state.items.size, key = { state.items[it].fsId }) { i ->
                     val it = state.items[i]
                     PanListItem(item = it, onClick = { onOpenItem(it) }, modifier = Modifier.padding(horizontal = 6.dp))

@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">腕盘</string>
+    <string name="tile_description">百度网盘快捷入口：浏览文件、搜索、传输与容量</string>
 </resources>
