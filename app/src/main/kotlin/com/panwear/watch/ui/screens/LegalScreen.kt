@@ -119,7 +119,7 @@ fun LegalScreen(
                         text = tx("网页版"),
                         iconRes = R.drawable.ic_win11_link,
                         onClick = {
-                            val url = AppLinks.LEGAL_WEB_URL
+                            val url = AppLinks.legalWebUrl(lang, doc)
                             val opened = url.isNotBlank() && runCatching {
                                 context.startActivity(
                                     android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
@@ -143,7 +143,7 @@ fun LegalScreen(
             } else {
                 items(blocks.size) { index -> LegalBlockView(blocks[index]) }
             }
-            item { LegalFooter(english) }
+            item { LegalFooter(lang, doc) }
         }
     }
 }
@@ -206,11 +206,10 @@ private fun LegalBlockView(block: LegalBlock) {
 }
 
 @Composable
-private fun LegalFooter(english: Boolean) {
+private fun LegalFooter(lang: String, doc: String) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Text(
-            if (english) "Full web version: ${AppLinks.LEGAL_WEB_URL}"
-            else "网页版地址：${AppLinks.LEGAL_WEB_URL}",
+            tx("网页版地址：{0}", AppLinks.legalWebUrl(lang, doc)),
             style = MaterialTheme.typography.bodySmall,
             color = TextMuted,
         )
