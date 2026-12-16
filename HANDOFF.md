@@ -35,7 +35,9 @@
     `.gitignore` 排除 `产物/`、`更新发布/`、`*.apk`，`产物/` 已从 git 索引移除，只留源码+文档）。外链集中在
     `util/AppLinks.kt`（`OPEN_SOURCE_URL = https://github.com/Thinking114514/wandisk`）。设置 → 关于页在「检查更新」下方
     新增独立按钮「开源仓库（GitHub）」（PanChip + ic_win11_globe，`openDownloadPage` 跳转，无浏览器时 RoundToast 显示地址）。
-    ⚠️ 主仓库 `Thinking114514/wandisk` 需用户本人在 GitHub 网页建空仓库后推送（当前环境 gh 未登录、无建库凭据）。
+    ✅ 两个仓库已用用户授权的细粒度 PAT 建好并上线：源码 `https://github.com/Thinking114514/wandisk`（master，v2.4.54），
+    更新源 `https://github.com/Thinking114514/wandisk-update`（Release v2.4.54 含 update.json + 3 个 APK）。
+    实测 `releases/latest/download/update.json` 返回 200、清单内 APK 链接可下载。
   - **所有二级弹层适配自定义背景 + 液态玻璃（v2.4.52，用户要求）**：新增 `ui/components/GlassDialog.kt`——
     `GlassDialogSurface { content }` 是弹层统一背景容器（`PanBackgroundCanvas` 整屏铺 `LocalBgSpec` 背景图 +
     `rememberLayerBackdrop` 录层通过 `LocalLiquidBackdrop` 下发，弹层内玻璃可采样背景；背景图始终显示，
