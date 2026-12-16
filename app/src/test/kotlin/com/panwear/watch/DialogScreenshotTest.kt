@@ -258,6 +258,60 @@ class DialogScreenshotTest {
         }
         shoot("07-结果提示卡片")
     }
+
+    @Test fun legalConsentDialog() {
+        val spec = BgSpec(path = bgPath)
+        rule.setContent {
+            PanWearTheme {
+                CompositionLocalProvider(LocalBgSpec provides spec) {
+                    GlassAlertDialog(
+                        visible = true,
+                        onDismissRequest = {},
+                        title = { Text("用户协议与隐私政策") },
+                        text = {
+                            Column {
+                                Text(
+                                    "本应用是第三方非官方百度网盘客户端，与百度公司无关联，免费、无广告。\n\n" +
+                                        "登录需自行提供 BDUSS / STOKEN（等同登录态），仅加密保存在本机，不上传任何服务器。\n\n" +
+                                        "接口非官方开放，可能失效或触发风控，建议用小号；请遵守网盘协议与法律法规，使用风险自负。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                androidx.compose.foundation.layout.Spacer(Modifier.padding(3.dp))
+                                Text(
+                                    "继续使用前，请阅读并同意《用户服务协议》和《隐私政策》。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                com.panwear.watch.ui.components.PanChip(
+                                    text = "查看协议全文",
+                                    iconRes = R.drawable.ic_win11_globe,
+                                    onClick = {},
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        },
+                        confirmButton = { Button(onClick = {}, modifier = Modifier.iosPress()) { Text("同意并继续") } },
+                        dismissButton = { Button(onClick = {}, modifier = Modifier.iosPress()) { Text("不同意并退出") } },
+                    )
+                }
+            }
+        }
+        shoot("08-首次启动协议同意弹窗")
+    }
+
+    @Test fun legalScreen() {
+        val spec = BgSpec(path = bgPath)
+        rule.setContent {
+            PanWearTheme {
+                CompositionLocalProvider(LocalBgSpec provides spec) {
+                    com.panwear.watch.ui.screens.LegalScreen(onBack = {})
+                }
+            }
+        }
+        settle()
+        // 资产在 IO 线程读取，多等几轮
+        settle()
+        shoot("09-法律与协议页")
+    }
 }
 
 /**

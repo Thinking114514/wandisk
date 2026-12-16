@@ -401,6 +401,7 @@ private fun tierLabel(tier: String): String = when (tier) {
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
+    onLegal: () -> Unit,
     shizukuVm: ShizukuViewModel = hiltViewModel(),
     settingsVm: SettingsViewModel = hiltViewModel(),
 ) {
@@ -503,6 +504,14 @@ fun AboutScreen(
                                 RoundToast.show("${tx("没有可用的浏览器，请访问")}：${com.panwear.watch.util.AppLinks.OPEN_SOURCE_URL}")
                             }
                         },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    // 法律与协议：应用内离线查看用户协议、隐私政策、版权声明、开源协议说明。
+                    PanChip(
+                        text = tx("法律与协议"),
+                        iconRes = R.drawable.ic_win11_shield,
+                        onClick = onLegal,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))

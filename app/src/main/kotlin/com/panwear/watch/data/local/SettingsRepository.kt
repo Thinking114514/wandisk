@@ -29,6 +29,8 @@ data class PanSettings(
     val downloadDir: String = "",
     val clearCacheOnExit: Boolean = false,
     val disclaimerAccepted: Boolean = false,
+    /** 是否已同意《用户服务协议》与《隐私政策》（首次启动强制同意；同意时同时置位 disclaimerAccepted）。 */
+    val legalAccepted: Boolean = false,
     val shizukuGuideDone: Boolean = false,
     val accentColor: String = "#D7FF3F",
     // 屏幕形状：auto=自动检测（默认）/ round / square 手动覆盖。
@@ -83,6 +85,7 @@ class SettingsRepository @Inject constructor(
         val clearCacheOnExit = booleanPreferencesKey("clear_cache_on_exit")
         // 文案改版后换键名：老用户升级后会重新看到一次新版声明（社区分发需要明确告知）。
         val disclaimerAccepted = booleanPreferencesKey("disclaimer_accepted_v2")
+        val legalAccepted = booleanPreferencesKey("legal_accepted_v1")
         val shizukuGuideDone = booleanPreferencesKey("shizuku_guide_done")
         val accentColor = stringPreferencesKey("accent_color")
         val screenShapeMode = stringPreferencesKey("screen_shape_mode")
@@ -121,6 +124,7 @@ class SettingsRepository @Inject constructor(
             downloadDir = p[Keys.downloadDir] ?: "",
             clearCacheOnExit = p[Keys.clearCacheOnExit] ?: false,
             disclaimerAccepted = p[Keys.disclaimerAccepted] ?: false,
+            legalAccepted = p[Keys.legalAccepted] ?: false,
             shizukuGuideDone = p[Keys.shizukuGuideDone] ?: false,
             accentColor = p[Keys.accentColor] ?: "#D7FF3F",
             screenShapeMode = (p[Keys.screenShapeMode] ?: "auto").let { v ->
@@ -158,6 +162,11 @@ class SettingsRepository @Inject constructor(
     suspend fun setDownloadDir(dir: String) = context.settingsDataStore.edit { it[Keys.downloadDir] = dir }
     suspend fun setClearCacheOnExit(value: Boolean) = context.settingsDataStore.edit { it[Keys.clearCacheOnExit] = value }
     suspend fun setDisclaimerAccepted() = context.settingsDataStore.edit { it[Keys.disclaimerAccepted] = true }
+    /** 同意《用户服务协议》与《隐私政策》：一并视为已阅免责声明，首次启动只弹这一个合并弹窗。 */
+    suspend fun setLegalAccepted() = context.settingsDataStore.edit {
+        it[Keys.legalAccepted] = true
+        it[Keys.disclaimerAccepted] = true
+    }
     suspend fun setShizukuGuideDone() = context.settingsDataStore.edit { it[Keys.shizukuGuideDone] = true }
     suspend fun setAccentColor(value: String) = context.settingsDataStore.edit { it[Keys.accentColor] = value }
     suspend fun setScreenShapeMode(value: String) = context.settingsDataStore.edit {

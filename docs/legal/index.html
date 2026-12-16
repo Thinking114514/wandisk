@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>腕盘 · 法律与协议 | Wandisk</title>
+<meta name="description" content="腕盘（Wandisk）用户服务协议、隐私政策、版权声明与开源协议说明（中英双语）。">
+<style>
+:root{
+  --bg:#070b16; --lime:#d7ff3f; --text:#eef2ff; --muted:#9aa7c7;
+  --card:rgba(16,22,42,.72); --line:rgba(255,255,255,.12); --soft:rgba(255,255,255,.06);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--text); min-height:100vh; line-height:1.75;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:
+    radial-gradient(900px 620px at 10% -10%, rgba(215,255,63,.16), transparent 62%),
+    radial-gradient(820px 640px at 100% 0%, rgba(96,128,255,.30), transparent 60%),
+    radial-gradient(760px 520px at 48% 112%, rgba(255,94,160,.18), transparent 62%),
+    var(--bg);
+  background-attachment:fixed;
+}
+a{color:var(--lime); text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:840px; margin:0 auto; padding:0 18px}
+header.hero{padding:56px 0 18px; text-align:center}
+.brand{display:inline-flex; align-items:center; gap:8px; font-size:13px; letter-spacing:.18em; color:var(--muted); text-transform:uppercase}
+.brand b{color:var(--lime); letter-spacing:.05em}
+h1#page-title{font-size:clamp(28px,5vw,40px); margin:14px 0 6px; font-weight:700; letter-spacing:.02em}
+#page-sub{margin:0; color:var(--muted); font-size:14px}
+.controls{
+  position:sticky; top:10px; z-index:5; margin:26px auto 18px;
+  display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+  padding:10px 12px; border-radius:20px; border:1px solid var(--line);
+  background:rgba(10,14,28,.74); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+  box-shadow:0 10px 40px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+}
+.tabs{display:flex; flex-wrap:wrap; gap:6px}
+button{
+  font:inherit; font-size:13px; color:var(--text); cursor:pointer;
+  padding:8px 13px; border-radius:999px; border:1px solid var(--line);
+  background:var(--soft); transition:all .18s ease;
+}
+button:hover{border-color:rgba(215,255,63,.55)}
+button.active{background:var(--lime); color:#0a0d06; border-color:var(--lime); font-weight:700}
+.lang{display:flex; gap:4px; padding:3px; border-radius:999px; background:rgba(255,255,255,.05); border:1px solid var(--line)}
+.lang button{padding:6px 12px; border:none; background:transparent}
+.lang button.active{background:rgba(215,255,63,.92); color:#0a0d06}
+main{padding:6px 0 40px}
+article.doc{
+  padding:30px clamp(18px,4vw,40px); border-radius:24px; border:1px solid var(--line);
+  background:var(--card); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+  box-shadow:0 20px 70px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.08);
+}
+article.doc h1{
+  margin:0 0 18px; font-size:clamp(22px,3.6vw,30px); line-height:1.35; color:var(--lime);
+  padding-bottom:14px; border-bottom:1px solid var(--line);
+}
+article.doc h2{font-size:17px; margin:28px 0 10px; color:var(--lime); letter-spacing:.01em}
+article.doc h3{font-size:15px; margin:20px 0 8px; color:#dfe6ff}
+article.doc p{margin:10px 0; color:#dfe6ff; font-size:14.5px; word-break:break-word}
+article.doc ul{margin:8px 0 8px; padding-left:1.25em}
+article.doc li{margin:6px 0; font-size:14.5px; color:#dfe6ff}
+article.doc strong{color:#fff}
+article.doc a{word-break:break-all}
+footer{padding:10px 0 46px; color:var(--muted); font-size:12.5px; text-align:center}
+footer .repo{color:var(--lime)}
+@media (max-width:560px){
+  header.hero{padding-top:38px}
+  .controls{position:static}
+  article.doc{padding:22px 16px; border-radius:18px}
+}
+@media print{
+  body{background:#fff; color:#111}
+  .controls,footer,header.hero .brand{display:none}
+  article.doc{box-shadow:none; border:none; background:#fff; padding:0}
+  article.doc h1,article.doc h2{color:#111}
+  article.doc p,article.doc li{color:#111}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="brand"><b>腕盘</b> · Wandisk</div>
+    <h1 id="page-title">法律与协议</h1>
+    <p id="page-sub">用户服务协议 · 隐私政策 · 版权声明 · 开源协议说明</p>
+    <div class="controls" role="navigation" aria-label="协议导航">
+      <nav class="tabs" id="tabs" role="tablist">
+        <button type="button" role="tab" data-doc="terms" class="active"><span class="zh-only">用户服务协议</span></button>
+        <button type="button" role="tab" data-doc="privacy" class=""><span class="zh-only">隐私政策</span></button>
+        <button type="button" role="tab" data-doc="copyright" class=""><span class="zh-only">版权声明</span></button>
+        <button type="button" role="tab" data-doc="oss" class=""><span class="zh-only">开源协议说明</span></button>
+      </nav>
+      <div class="lang" role="group" aria-label="语言 / Language">
+        <button type="button" data-lang="zh" class="active">中文</button>
+        <button type="button" data-lang="en">English</button>
+      </div>
+    </div>
+  </header>
+  <main>
+<article class="doc" data-doc="terms" data-lang="zh">
+<h1>腕盘用户服务协议</h1>
+<p>生效日期：2026 年 12 月 16 日</p>
+<p>欢迎使用「腕盘」（英文名 Wandisk，应用包名 com.panwear.watch，以下简称“本应用”）。本协议是你（以下简称“你”或“用户”）与本应用开发者 Thinking114514（以下简称“开发者”）之间就使用本应用所订立的协议。请你在使用前仔细阅读本协议及《腕盘隐私政策》的全部内容，特别是免责与责任限制条款。</p>
+<p>当你点击“同意并继续”或实际使用本应用，即表示你已阅读、理解并同意接受本协议及《隐私政策》的约束。如你不同意本协议任何内容，请立即停止使用并卸载本应用。</p>
+<h2>一、服务说明</h2>
+<ol>
+<li>本应用是一款第三方、非官方的百度网盘（pan.baidu.com）客户端工具，主要面向 Wear OS 智能手表及兼容的 Android 设备，提供文件浏览、上传、下载、预览、分享链接访问与转存、回收站等辅助管理功能。</li>
+<li>本应用与百度公司（北京百度网讯科技有限公司及其关联公司，下称“百度”）不存在任何隶属、代理、合作、授权或认可关系。“百度”“百度网盘”等名称、标识及服务归百度或其关联方所有。</li>
+<li>本应用免费提供、无广告、无内购，源代码依据 MIT 许可证开源（详见《版权声明》与《开源协议说明》）。</li>
+<li>本应用通过模拟百度网盘网页端的公开接口直接与百度服务器通信，并非使用百度官方开放平台能力。相关接口可能随时变更、限速、触发风控、失效或停止，本应用不保证相关功能持续可用。</li>
+<li>本应用不提供账号注册服务，也不提供任何网络存储空间；你所访问的文件均存储在你的百度网盘账号或本机设备中。</li>
+</ol>
+<h2>二、账号与凭证安全</h2>
+<ol>
+<li>使用本应用需使用你本人的百度网盘账号登录。登录方式包括粘贴 BDUSS / STOKEN 等登录凭证，或通过内置网页完成百度登录。</li>
+<li>你的登录凭证仅保存在本机（默认通过 Android Keystore 与 EncryptedSharedPreferences 加密存储；个别设备加密组件异常时会降级为应用私有目录的普通存储）。开发者不设置服务器接收凭证，不收集、不上传、也无法查看你的账号与凭证。</li>
+<li>你应妥善保管自己的设备与账号凭证，不要向他人透露或在公开渠道发布。建议使用小号或测试账号登录本应用。</li>
+<li>因设备丢失、凭证泄露、转借他人、账号共享等原因造成的一切后果，由你自行承担。</li>
+<li>修改密码、退出登录、开启或变更二次验证、账号被封禁限制等情形可能导致已保存凭证失效，你需重新登录。</li>
+</ol>
+<h2>三、使用规范</h2>
+<ol>
+<li>你应遵守《中华人民共和国民法典》《中华人民共和国网络安全法》《中华人民共和国数据安全法》《中华人民共和国个人信息保护法》《中华人民共和国著作权法》等法律法规及你所在地的法律规定，并遵守百度网盘的用户协议与平台规则。</li>
+<li>你不得利用本应用存储、上传、下载、传播、分享任何违反法律法规、公序良俗或侵害他人合法权益的内容，包括但不限于侵权盗版、淫秽色情、暴力恐怖、赌博诈骗、恶意软件、他人隐私与商业秘密等。</li>
+<li>你不得将本应用用于批量注册、撞库、爬取、恶意刷量、攻击服务器、绕过风控或其他危害百度平台及他人合法权益的行为。</li>
+<li>你不得对本应用进行反向工程、反编译、篡改版权声明、去除开源许可声明，不得以开发者或官方名义进行宣传或售卖。在遵守 MIT 许可证的前提下，你可以自由使用、修改和分发本应用源代码。</li>
+<li>你通过本应用访问、下载、上传、分享、转存的所有文件及内容，其合法性、真实性、完整性由你自行负责，开发者无法控制也不参与其中。</li>
+</ol>
+<h2>四、知识产权</h2>
+<ol>
+<li>本应用的源代码依据 MIT 许可证开源，具体权利义务以仓库根目录的 LICENSE 文件为准。</li>
+<li>本应用的名称、图标、界面设计、文档等内容（不含第三方组件与第三方商标）的著作权归开发者及开源贡献者所有。</li>
+<li>本应用涉及的第三方组件、商标、服务标识归各自权利人所有，详见《版权声明》与《开源协议说明》。</li>
+<li>你通过本应用处理的文件，其著作权及其他权利归你或原权利人所有。本应用不对你的文件主张任何权利。</li>
+</ol>
+<h2>五、服务的变更、中断与终止</h2>
+<ol>
+<li>本应用按“现状”（AS IS）和“现有”（AS AVAILABLE）提供，开发者不对其适用性、无错误、不中断或满足特定用途作出任何明示或默示保证。</li>
+<li>因百度接口调整、网络故障、系统升级、政策法规变化、不可抗力、维护更新等原因导致本应用部分或全部功能受限、中断或终止的，开发者不承担责任，但会在能力范围内尽力修复。</li>
+<li>本应用的新版本通过 GitHub Releases 发布，版本检查与下载依赖你所在网络的可用性；无法访问时你可通过其他方式获取安装包。</li>
+<li>开发者有权基于维护需要随时更新、调整或停止本应用的开发与分发，无需事先通知。</li>
+</ol>
+<h2>六、免责声明与责任限制</h2>
+<ol>
+<li>本应用为非官方第三方工具，使用本应用可能导致你的百度账号被限速、触发风控、限制功能乃至封禁。相关风险由你自行评估和承担，建议使用小号测试。</li>
+<li>在适用法律允许的最大范围内，开发者不对因使用或无法使用本应用而产生的任何直接、间接、附带、特殊或后果性损失承担责任，包括但不限于数据丢失、账号异常、下载失败、流量费用、设备损坏、利润或商誉损失等。</li>
+<li>因百度、GitHub、网络运营商、设备厂商、Shizuku 等第三方产品、服务或政策导致的问题，开发者不承担责任。</li>
+<li>本应用不提供数据备份服务，请对你的重要数据自行做好备份。</li>
+</ol>
+<h2>七、未成年人使用</h2>
+<p>若你未满 18 周岁（或你所在地规定的成年年龄），应在监护人的同意与指导下阅读本协议并使用本应用。未成年人应在监护人指导下合理安排使用时间与内容。</p>
+<h2>八、协议的修改</h2>
+<ol>
+<li>开发者可能根据功能变化、法律法规或监管要求修订本协议与《隐私政策》。修订后的文本会在开源仓库、应用内“设置 → 关于 → 法律与协议”中公布，并随新版本一同提供。</li>
+<li>修订生效后，你若继续使用本应用，即视为接受修订后的协议；如你不同意，应停止使用并卸载本应用。</li>
+</ol>
+<h2>九、法律适用与争议解决</h2>
+<ol>
+<li>本协议的订立、效力、解释、履行及争议解决均适用中华人民共和国法律（为本协议之目的，不包括冲突法规则）。</li>
+<li>因本协议或使用本应用产生的争议，双方应首先友好协商解决；协商不成的，任何一方可向开发者住所地有管辖权的人民法院提起诉讼。</li>
+</ol>
+<h2>十、联系我们</h2>
+<p>如你对本协议有任何疑问、意见或投诉，可通过以下方式联系：</p>
+<ul>
+<li>开源仓库 Issues：https://github.com/Thinking114514/wandisk/issues</li>
+<li>应用内“设置 → 关于”页面公布的官方反馈群</li>
+<li>开源仓库主页：https://github.com/Thinking114514/wandisk</li>
+</ul>
+<h2>十一、其他</h2>
+<ol>
+<li>本协议与《隐私政策》《版权声明》《开源协议说明》共同构成你与开发者之间关于使用本应用的完整约定。</li>
+<li>本协议任何条款被认定为无效或不可执行的，不影响其余条款的效力。</li>
+<li>开发者对本协议的最终解释权在法律允许范围内归开发者所有。</li>
+</ol>
+</article>
+<article class="doc" data-doc="terms" data-lang="en" hidden>
+<h1>Wandisk Terms of Service</h1>
+<p>Effective date: December 16, 2026</p>
+<p>Welcome to Wandisk (Chinese name 「腕盘」, package name com.panwear.watch, the “App”). These Terms of Service (the “Terms”) are entered into between you (the “User”) and the developer of the App, Thinking114514 (the “Developer”), regarding your use of the App. Please read these Terms and the Wandisk Privacy Policy carefully before use, especially the disclaimers and limitation of liability.</p>
+<p>By tapping “Agree &amp; Continue” or actually using the App, you confirm that you have read, understood and agree to be bound by these Terms and the Privacy Policy. If you do not agree to any part of these Terms, please stop using the App and uninstall it immediately.</p>
+<h2>1. Description of the Service</h2>
+<ol>
+<li>The App is a third-party, unofficial client tool for Baidu Netdisk (pan.baidu.com), designed primarily for Wear OS smartwatches and compatible Android devices. It provides auxiliary management features such as file browsing, upload, download, preview, share-link access and transfer, and trash management.</li>
+<li>The App has no affiliation, agency, cooperation, authorization or endorsement relationship with Baidu (Beijing Baidu Netcom Science and Technology Co., Ltd. and its affiliates, “Baidu”). Names, logos and services such as “Baidu” and “Baidu Netdisk” belong to Baidu or its affiliates.</li>
+<li>The App is provided free of charge, without ads or in-app purchases. Its source code is open source under the MIT License (see the Copyright Notice and Open Source Licenses).</li>
+<li>The App communicates directly with Baidu servers by simulating public web endpoints of Baidu Netdisk; it does not use Baidu's official open-platform capabilities. Such endpoints may change, throttle, trigger risk control, fail or be discontinued at any time. The App does not guarantee that related features will remain available.</li>
+<li>The App does not provide account registration or any storage space. All files you access are stored in your Baidu Netdisk account or on your local device.</li>
+</ol>
+<h2>2. Account and Credential Security</h2>
+<ol>
+<li>You need to sign in with your own Baidu Netdisk account. Sign-in methods include pasting login credentials such as BDUSS / STOKEN, or completing Baidu login in the built-in web view.</li>
+<li>Your login credentials are stored only on your local device (by default encrypted via Android Keystore and EncryptedSharedPreferences; if the encryption component fails on certain devices, they fall back to ordinary storage in the App's private directory). The Developer does not operate any server that receives credentials, does not collect or upload them, and cannot access your account or credentials.</li>
+<li>You are responsible for keeping your device and credentials secure. Do not disclose them to others or post them in public channels. Using a secondary or test account is recommended.</li>
+<li>You bear all consequences arising from device loss, credential leakage, lending to others, or account sharing.</li>
+<li>Changing your password, logging out, enabling or changing two-factor verification, or account restrictions may invalidate saved credentials, and you will need to sign in again.</li>
+</ol>
+<h2>3. Rules of Use</h2>
+<ol>
+<li>You must comply with applicable laws and regulations, including the Civil Code, Cybersecurity Law, Data Security Law, Personal Information Protection Law and Copyright Law of the People's Republic of China and the laws of your jurisdiction, as well as Baidu Netdisk's user agreement and platform rules.</li>
+<li>You must not use the App to store, upload, download, distribute or share any content that violates laws, public order and good customs, or infringes the lawful rights of others, including but not limited to pirated content, obscene material, violence or terrorism, gambling or fraud, malware, and others' privacy or trade secrets.</li>
+<li>You must not use the App for bulk registration, credential stuffing, scraping, malicious traffic generation, attacking servers, bypassing risk control, or any other act that harms Baidu's platform or the lawful rights of others.</li>
+<li>You must not reverse engineer, decompile, tamper with copyright notices, remove open-source license notices, or promote or sell the App in the name of the Developer or as official software. Subject to the MIT License, you may freely use, modify and distribute the source code.</li>
+<li>You are solely responsible for the legality, authenticity and integrity of all files and content you access, download, upload, share or transfer through the App. The Developer has no control over and does not participate in such activities.</li>
+</ol>
+<h2>4. Intellectual Property</h2>
+<ol>
+<li>The App's source code is open source under the MIT License. The specific rights and obligations are governed by the LICENSE file in the repository root.</li>
+<li>Copyright in the App's name, icon, interface design and documentation (excluding third-party components and trademarks) belongs to the Developer and open-source contributors.</li>
+<li>Third-party components, trademarks and service marks involved in the App belong to their respective owners, as detailed in the Copyright Notice and Open Source Licenses.</li>
+<li>Copyright and other rights in files you process through the App belong to you or the original rights holders. The App claims no rights over your files.</li>
+</ol>
+<h2>5. Changes, Interruption and Termination of the Service</h2>
+<ol>
+<li>The App is provided on an “AS IS” and “AS AVAILABLE” basis. The Developer makes no express or implied warranty as to fitness, error-free operation, uninterrupted availability or suitability for a particular purpose.</li>
+<li>The Developer is not liable for any restriction, interruption or termination of part or all of the App's features caused by Baidu endpoint changes, network failures, system upgrades, policy or legal changes, force majeure, or maintenance and updates, but will make reasonable efforts to fix them.</li>
+<li>New versions of the App are released via GitHub Releases. Version checks and downloads depend on the availability of your network; if unavailable, you may obtain installation packages through other means.</li>
+<li>The Developer may update, adjust or discontinue the development and distribution of the App at any time for maintenance reasons without prior notice.</li>
+</ol>
+<h2>6. Disclaimers and Limitation of Liability</h2>
+<ol>
+<li>The App is an unofficial third-party tool. Using it may cause your Baidu account to be throttled, risk-controlled, feature-restricted or even banned. You should assess and bear such risks yourself, and testing with a secondary account is recommended.</li>
+<li>To the maximum extent permitted by applicable law, the Developer shall not be liable for any direct, indirect, incidental, special or consequential loss arising from the use of or inability to use the App, including but not limited to data loss, account abnormalities, download failures, data charges, device damage, or loss of profit or goodwill.</li>
+<li>The Developer is not liable for problems caused by third-party products, services or policies, including Baidu, GitHub, network operators, device manufacturers, and Shizuku.</li>
+<li>The App does not provide data backup services. Please back up important data yourself.</li>
+</ol>
+<h2>7. Use by Minors</h2>
+<p>If you are under 18 (or the age of majority in your jurisdiction), you should read these Terms and use the App with the consent and guidance of your guardian. Minors should reasonably arrange their time and content of use under guardian guidance.</p>
+<h2>8. Changes to These Terms</h2>
+<ol>
+<li>The Developer may revise these Terms and the Privacy Policy in response to functional changes, laws, regulations or regulatory requirements. Revised texts will be published in the open-source repository and in the App under “Settings → About → Legal &amp; Agreements”, and will be provided with new versions.</li>
+<li>After the revisions take effect, your continued use of the App constitutes acceptance of the revised Terms. If you do not agree, you should stop using the App and uninstall it.</li>
+</ol>
+<h2>9. Governing Law and Dispute Resolution</h2>
+<ol>
+<li>The conclusion, validity, interpretation, performance and dispute resolution of these Terms are governed by the laws of the People's Republic of China (excluding conflict-of-law rules for the purposes of these Terms).</li>
+<li>Any dispute arising from these Terms or the use of the App shall first be resolved through friendly negotiation. If negotiation fails, either party may bring a lawsuit before the competent people's court at the Developer's domicile.</li>
+</ol>
+<h2>10. Contact Us</h2>
+<p>If you have any questions, comments or complaints about these Terms, please contact us via:</p>
+<ul>
+<li>Repository Issues: https://github.com/Thinking114514/wandisk/issues</li>
+<li>The official feedback group listed on the “Settings → About” page in the App</li>
+<li>Repository homepage: https://github.com/Thinking114514/wandisk</li>
+</ul>
+<h2>11. Miscellaneous</h2>
+<ol>
+<li>These Terms, together with the Privacy Policy, Copyright Notice and Open Source Licenses, constitute the entire agreement between you and the Developer regarding use of the App.</li>
+<li>If any provision of these Terms is held invalid or unenforceable, the remaining provisions shall remain in full force and effect.</li>
+<li>The Developer's right of final interpretation of these Terms is reserved to the extent permitted by law.</li>
+</ol>
+</article>
+<article class="doc" data-doc="privacy" data-lang="zh" hidden>
+<h1>腕盘隐私政策</h1>
+<p>生效日期：2026 年 12 月 16 日</p>
+<p>「腕盘」（英文名 Wandisk，应用包名 com.panwear.watch，以下简称“本应用”）由开发者 Thinking114514（以下简称“开发者”或“我们”）开发并开源。我们深知个人信息对你的重要性，并坚持“本地优先、最小必要、不收集、不上传”的原则。本政策说明在使用本应用时，你的信息如何被处理、存储和保护。</p>
+<p>核心结论先说清楚：本应用没有开发者服务器，不设账号体系，不接入任何统计、广告、推送或崩溃上传 SDK；我们不会收集、上传、出售或向任何第三方提供你的个人信息。你的登录凭证、设置与日志全部保存在你自己的设备上。</p>
+<h2>一、我们收集哪些信息</h2>
+<p>开发者不收集任何可识别你身份的个人信息。为使应用正常运行，本应用仅在你的设备本地处理以下信息：</p>
+<ul>
+<li>百度网盘登录凭证与登录态：包括你输入或通过网页登录获得的 BDUSS、STOKEN，以及从百度接口返回的昵称、VIP 等级等账号展示信息。用途是维持登录并直接向百度服务器发起请求。存储于本机应用私有目录，默认使用 Android Keystore 与 EncryptedSharedPreferences（AES-256-GCM）加密保存；个别设备因密钥库异常加密失败时，会降级保存在应用私有目录的普通 SharedPreferences 中。你退出登录或卸载应用时删除。</li>
+<li>文件列表与本地索引缓存：你浏览过的目录、文件名、大小、修改时间、缩略图地址等，用途是展示与加速再次浏览。存储于本机应用私有数据库，仅作缓存。</li>
+<li>收藏、最近打开、主页布局、传输任务记录：用途是提供收藏夹、最近记录、自定义主页与断点续传等本地功能。存储于本机应用私有数据库或设置存储。</li>
+<li>应用设置：语言、主题强调色、液态玻璃与性能档位、自定义背景路径与参数等。存储于本机 DataStore。</li>
+<li>自定义背景图片：仅在你主动选择后，复制到本机应用私有目录用于界面显示。</li>
+<li>诊断日志与崩溃堆栈：包括 weblogin_log.txt（登录过程日志）、api_log.txt（接口调用日志）、crash.txt（未捕获异常堆栈）。仅保存在本机应用私有目录，不自动上传。当你主动点击“分享完整日志”时，才会通过系统分享面板发送给你自行选择的一人或应用。</li>
+<li>已下载/上传的本地文件：保存到你在应用中选择的设备目录，由你自行管理。</li>
+</ul>
+<p>本应用不收集：你的姓名、手机号、邮箱、通讯录、短信、位置、IMEI 或 MAC 等设备唯一标识、应用列表、剪贴板内容（粘贴凭证仅发生在你主动操作时）等。</p>
+<h2>二、网络请求与第三方服务</h2>
+<p>本应用不会把你的信息发送给开发者。仅在实现功能所必需时，由你的设备直接连接以下第三方服务，不经过任何开发者中转服务器：</p>
+<ul>
+<li>百度网盘相关服务：openapi.baidu.com、pan.baidu.com、d.pcs.baidu.com、wappass.baidu.com 等。用于登录、获取账号信息、文件浏览与预览、上传下载、分享访问与转存、回收站等。这些请求会携带你的登录凭证及操作参数，由百度按照其隐私政策与用户协议处理，开发者无法访问或控制。你与百度之间的关系适用百度的规则。</li>
+<li>GitHub：github.com 及 GitHub Releases 下载域名。用于检查更新（请求公开的 update.json 文件）、下载新版本安装包、打开开源仓库与协议网页。检查更新不附带你的账号、设备标识或网盘数据，仅产生常规 HTTPS 请求；GitHub 可能按其自身规则记录 IP 地址、User-Agent 等常规访问日志，适用 GitHub 的隐私声明。</li>
+<li>系统组件：使用“网页登录”时，内置 WebView 会加载百度的登录页面；使用本地文件管理时，可选调用你自行安装的 Shizuku；分享与打开文件时调用系统分享面板、浏览器或你选择的应用。以上均由相应系统或第三方按其规则处理。</li>
+</ul>
+<p>本应用不接入任何第三方统计分析、广告、推送、社交登录、地图、支付或崩溃上报 SDK。</p>
+<h2>三、权限申请与用途</h2>
+<p>本应用仅在需要对应功能时申请权限，你可随时在系统设置中拒绝或关闭：</p>
+<ul>
+<li>网络权限（INTERNET）与网络状态（ACCESS_NETWORK_STATE）：访问百度网盘与 GitHub，判断当前网络是否可用。</li>
+<li>通知权限（POST_NOTIFICATIONS）：在传输完成、上传下载进度、崩溃提示等场景发送通知。</li>
+<li>前台服务与唤醒锁（FOREGROUND_SERVICE、FOREGROUND_SERVICE_DATA_SYNC、WAKE_LOCK）：在后台持续执行上传下载任务。</li>
+<li>读取图片（READ_MEDIA_IMAGES、READ_MEDIA_VISUAL_USER_SELECTED；Android 12 及以下为 READ_EXTERNAL_STORAGE）：仅用于让你在相册中选择自定义背景图片。</li>
+<li>Shizuku 授权（moe.shizuku.manager.permission.API_V23）：可选。用于以 Shizuku 提供的权限浏览和管理本机文件；不授权不影响网盘浏览、上传、下载等核心功能。</li>
+<li>文件共享（FileProvider）：仅在你主动点击分享或打开已下载文件时，临时授权目标应用读取该文件。</li>
+</ul>
+<h2>四、信息的存储、保护与删除</h2>
+<ol>
+<li>存储地点：所有上述数据均保存在你的设备本地（应用私有目录 /data/data/com.panwear.watch 及你指定的下载目录）。本应用已关闭系统数据备份（allowBackup=false）。</li>
+<li>保护措施：登录凭证默认使用 Android Keystore 加密；应用不启用明文 HTTP 传输（usesCleartextTraffic=false），网络请求均走 HTTPS。</li>
+<li>保留期限：数据仅在你使用期间保存于本机，直到你删除或卸载应用。</li>
+<li>你的控制权：你可以在应用内退出登录以清除本地凭证、清空日志、更换或清除自定义背景；你可以随时在系统设置中清除应用数据或直接卸载应用。由于开发者不持有你的任何数据，不存在需要向开发者申请删除的服务器端副本。</li>
+<li>数据出境：本应用不向开发者或任何第三方传输你的个人信息；你直接访问百度与 GitHub 服务时，适用该等服务自身的跨境规则。</li>
+</ol>
+<h2>五、信息安全事件</h2>
+<p>由于本应用不在服务器端存储你的数据，不存在因开发者服务器泄露而导致你个人信息泄露的情形。若你的设备丢失或凭证被他人获取，请立即修改百度账号密码、退出全部登录设备并使旧凭证失效。</p>
+<h2>六、未成年人保护</h2>
+<p>本应用不主动收集未成年人的个人信息。未成年人应在监护人同意与指导下使用本应用，避免在应用中保存或处理敏感个人信息。若监护人发现未成年人未经同意使用，可协助其卸载应用并清除本地数据。</p>
+<h2>七、本政策的更新</h2>
+<p>我们可能根据功能调整、法律法规或监管要求更新本政策。更新后的版本会在开源仓库、应用内“设置 → 关于 → 法律与协议”中公布并随新版本发布。若更新涉及你的权利发生实质变化，我们会在应用内以显著方式提示。更新生效后你继续使用本应用，即视为接受更新后的政策。</p>
+<h2>八、联系我们</h2>
+<p>如你对本政策或个人信息处理有任何疑问、意见或投诉，可通过以下方式联系开发者：</p>
+<ul>
+<li>开源仓库 Issues：https://github.com/Thinking114514/wandisk/issues</li>
+<li>应用内“设置 → 关于”页面公布的官方反馈群</li>
+<li>开源仓库主页：https://github.com/Thinking114514/wandisk</li>
+</ul>
+<p>我们会在收到后尽快核实并回复。本政策为应用内协议的组成部分，与《用户服务协议》《版权声明》《开源协议说明》一并适用。</p>
+</article>
+<article class="doc" data-doc="privacy" data-lang="en" hidden>
+<h1>Wandisk Privacy Policy</h1>
+<p>Effective date: December 16, 2026</p>
+<p>Wandisk (Chinese name 「腕盘」, package name com.panwear.watch, the “App”) is developed and open-sourced by Thinking114514 (the “Developer”, “we” or “us”). We understand the importance of your personal information and follow the principles of “local-first, minimum necessity, no collection, no upload”. This Policy explains how your information is processed, stored and protected when you use the App.</p>
+<p>The key point first: the App has no Developer-operated server, no account system, and integrates no analytics, advertising, push or crash-upload SDK. We do not collect, upload, sell or provide your personal information to any third party. Your login credentials, settings and logs are all stored on your own device.</p>
+<h2>1. What Information We Process</h2>
+<p>The Developer does not collect any personally identifiable information. To operate the App, the following information is processed only locally on your device:</p>
+<ul>
+<li>Baidu Netdisk credentials and session state: BDUSS and STOKEN that you enter or obtain via web login, plus display information returned by Baidu endpoints such as nickname and VIP level. Purpose: maintain your session and send requests directly to Baidu servers. Stored in the App's private directory on your device, encrypted by default with Android Keystore and EncryptedSharedPreferences (AES-256-GCM). If encryption fails on certain devices due to keystore errors, data falls back to ordinary SharedPreferences in the App's private directory. Deleted when you log out or uninstall the App.</li>
+<li>File lists and local index cache: directories you browsed, file names, sizes, modification times and thumbnail URLs, used for display and faster re-browsing. Stored in the App's private local database as cache only.</li>
+<li>Favorites, recents, home layout and transfer task records: used for local features such as favorites, recent history, custom home and resumable transfers. Stored in the App's private database or preferences.</li>
+<li>App settings: language, accent color, liquid glass and performance tier, custom background path and parameters, etc. Stored in local DataStore.</li>
+<li>Custom background images: copied to the App's private directory for display only after you choose them.</li>
+<li>Diagnostic logs and crash stacks: weblogin_log.txt (login process log), api_log.txt (API call log), crash.txt (uncaught exception stack). Stored only in the App's private directory and never uploaded automatically. Only when you explicitly tap “Share full log” will they be sent via the system share sheet to a recipient you choose.</li>
+<li>Downloaded/uploaded local files: saved to the device directory you select in the App and managed by you.</li>
+</ul>
+<p>The App does not collect your name, phone number, email, contacts, SMS, location, device identifiers such as IMEI or MAC, installed app list, or clipboard contents (pasting credentials happens only when you actively do so).</p>
+<h2>2. Network Requests and Third-Party Services</h2>
+<p>The App does not send your information to the Developer. Only where necessary for features, your device connects directly to the following third-party services, without any Developer relay server:</p>
+<ul>
+<li>Baidu Netdisk services: openapi.baidu.com, pan.baidu.com, d.pcs.baidu.com, wappass.baidu.com, etc., used for login, account info, file browsing and preview, upload/download, share access and transfer, trash, etc. These requests carry your credentials and operation parameters and are processed by Baidu under its privacy policy and user agreement; the Developer cannot access or control them. Your relationship with Baidu is governed by Baidu's rules.</li>
+<li>GitHub: github.com and GitHub Releases download hosts, used for update checks (requesting the public update.json file), downloading new versions, and opening the open-source repository and legal pages. Update checks do not attach your account, device identifiers or Netdisk data and only generate ordinary HTTPS requests; GitHub may log standard access data such as IP address and User-Agent under its own rules, and GitHub's privacy statement applies.</li>
+<li>System components: in “web login”, the built-in WebView loads Baidu's login page; for local file management, the App may optionally invoke Shizuku that you installed yourself; sharing and opening files uses the system share sheet, browser or the app you choose. All of these are handled by the respective system or third party under their own rules.</li>
+</ul>
+<p>The App integrates no third-party analytics, advertising, push, social login, map, payment or crash-reporting SDK.</p>
+<h2>3. Permissions and Purposes</h2>
+<p>The App requests permissions only when the corresponding feature is needed. You may deny or revoke them at any time in system settings:</p>
+<ul>
+<li>Network (INTERNET) and network state (ACCESS_NETWORK_STATE): access Baidu Netdisk and GitHub, and determine whether the network is available.</li>
+<li>Notifications (POST_NOTIFICATIONS): show notifications for transfer completion, upload/download progress and crash notices.</li>
+<li>Foreground service and wake lock (FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC, WAKE_LOCK): keep upload/download tasks running in the background.</li>
+<li>Read images (READ_MEDIA_IMAGES, READ_MEDIA_VISUAL_USER_SELECTED; READ_EXTERNAL_STORAGE on Android 12 and below): only to let you pick a custom background image from your gallery.</li>
+<li>Shizuku permission (moe.shizuku.manager.permission.API_V23): optional; used to browse and manage local device files with the permissions Shizuku provides. Not granting it does not affect core features such as browsing, uploading and downloading on Netdisk.</li>
+<li>File sharing (FileProvider): only when you actively share or open a downloaded file, temporarily grants the target app read access to that file.</li>
+</ul>
+<h2>4. Storage, Protection and Deletion</h2>
+<ol>
+<li>Location: all data above is stored locally on your device (the App's private directory /data/data/com.panwear.watch and the download directory you select). System backup is disabled (allowBackup=false).</li>
+<li>Protection: credentials are encrypted by default using Android Keystore; cleartext HTTP is disabled (usesCleartextTraffic=false) and network requests use HTTPS.</li>
+<li>Retention: data is kept locally only while you use the App, until you delete it or uninstall the App.</li>
+<li>Your control: you can log out in the App to clear local credentials, clear logs, change or remove the custom background; you can clear app data or uninstall the App at any time in system settings. Since the Developer holds none of your data, there is no server-side copy to request deletion of.</li>
+<li>Cross-border transfer: the App does not transmit your personal information to the Developer or any third party; when you directly access Baidu and GitHub services, their own cross-border rules apply.</li>
+</ol>
+<h2>5. Security Incidents</h2>
+<p>Because the App stores no data on Developer servers, there is no scenario in which your personal information is leaked through a Developer server breach. If your device is lost or your credentials are obtained by others, immediately change your Baidu account password, sign out of all devices and invalidate old credentials.</p>
+<h2>6. Protection of Minors</h2>
+<p>The App does not knowingly collect personal information from minors. Minors should use the App with the consent and guidance of their guardians and avoid storing or processing sensitive personal information. If a guardian discovers unauthorized use by a minor, they may help uninstall the App and clear local data.</p>
+<h2>7. Updates to This Policy</h2>
+<p>We may update this Policy in response to functional changes, laws, regulations or regulatory requirements. Updated versions will be published in the open-source repository and in the App under “Settings → About → Legal &amp; Agreements” and released with new versions. If an update materially changes your rights, we will notify you prominently in the App. Your continued use of the App after an update takes effect constitutes acceptance of the updated Policy.</p>
+<h2>8. Contact Us</h2>
+<p>For any questions, comments or complaints about this Policy or personal information processing, please contact the Developer via:</p>
+<ul>
+<li>Repository Issues: https://github.com/Thinking114514/wandisk/issues</li>
+<li>The official feedback group listed on the “Settings → About” page in the App</li>
+<li>Repository homepage: https://github.com/Thinking114514/wandisk</li>
+</ul>
+<p>We will verify and respond as soon as possible after receiving your message. This Policy forms part of the in-app agreements and applies together with the Terms of Service, Copyright Notice and Open Source Licenses.</p>
+</article>
+<article class="doc" data-doc="copyright" data-lang="zh" hidden>
+<h1>腕盘版权声明</h1>
+<p>生效日期：2026 年 12 月 16 日</p>
+<h2>一、权利主体</h2>
+<ul>
+<li>应用名称：腕盘（英文名 Wandisk / BaiduPanWear）</li>
+<li>应用包名：com.panwear.watch</li>
+<li>著作权人：Thinking114514 及腕盘开源项目的贡献者（以下合称“权利人”）</li>
+<li>开源仓库：https://github.com/Thinking114514/wandisk</li>
+</ul>
+<h2>二、著作权保护范围</h2>
+<p>除另有说明外，本应用的以下内容受《中华人民共和国著作权法》及相关国际条约保护，其著作权归权利人所有：</p>
+<ul>
+<li>全部源代码、脚本、构建配置与测试代码；</li>
+<li>应用图标、界面设计、交互设计、视觉风格与文案；</li>
+<li>项目文档、说明、协议文本与网页内容。</li>
+</ul>
+<h2>三、开源许可</h2>
+<p>本应用源代码以 MIT 许可证开源发布。在遵守 MIT 许可证的前提下，任何人可以免费使用、复制、修改、合并、发布、分发、再许可及销售本软件的副本，但必须：</p>
+<ol>
+<li>在上述所有副本或重要部分中保留原版权声明与本许可声明；</li>
+<li>不得删除或篡改本版权声明与 LICENSE 文件。</li>
+</ol>
+<p>本软件按“现状”提供，不附带任何明示或默示的担保，包括但不限于适销性、特定用途适用性及非侵权担保。完整条款以仓库根目录的 LICENSE 文件（英文原文）为准。</p>
+<h2>四、商标与第三方标识</h2>
+<ul>
+<li>“百度”“百度网盘”、Baidu 徽标及相关名称、标识是北京百度网讯科技有限公司及其关联方的商标或服务标记。本应用是第三方非官方客户端，与百度不存在任何隶属、代理、合作、授权或认可关系；使用本应用不表示百度对本应用进行过认可或赞助，也不得以任何方式暗示存在官方关系。</li>
+<li>“Android”“Wear OS”“Google”“Google Play”等是 Google LLC 的商标；“GitHub”是 GitHub, Inc. 的商标；Shizuku 是其各自权利人的商标或项目名称；其他出现的名称与标识归各自权利人所有。</li>
+<li>本应用界面所使用的图标为项目自行绘制或采用开源图标资源；第三方组件的版权与许可详见《开源协议说明》。</li>
+</ul>
+<h2>五、服务与数据归属</h2>
+<p>本应用通过公开网页接口访问百度网盘服务。百度网盘的服务、平台与其中存储的数据归百度及相应用户所有。本应用仅作为本地工具协助用户访问其本人有权访问的内容，未获得百度官方授权，也未得到百度的背书。</p>
+<p>你通过本应用创建、上传、下载、分享或转存的文件，其著作权及其他权利归你或原权利人所有，权利人不主张任何权利。</p>
+<h2>六、使用限制与禁止冒名</h2>
+<ol>
+<li>任何个人或组织不得删除、遮蔽、篡改本版权声明、LICENSE 文件或应用内“法律与协议”中的权利声明。</li>
+<li>不得以“官方”“百度授权”“百度合作”等名义宣传、分发或销售本应用或其衍生版本，不得冒用权利人名义发布信息或收取费用。</li>
+<li>对源代码的修改与二次分发须遵守 MIT 许可证，保留原版权声明与许可声明，并在合理位置注明已作修改。</li>
+<li>不得使用本应用的名称、图标或界面设计从事误导公众、侵犯他人权益或违反法律法规的活动。</li>
+</ol>
+<h2>七、侵权通知与处理</h2>
+<p>如权利人认为本应用中的内容（不含用户数据及第三方服务内容）侵犯其合法权益，可通过以下方式联系并提供权属证明、具体链接及联系方式，我们将在核实后依法及时处理（包括删除、修改或断开相关内容）：</p>
+<ul>
+<li>开源仓库 Issues：https://github.com/Thinking114514/wandisk/issues</li>
+<li>应用内“设置 → 关于”页面公布的官方反馈群</li>
+</ul>
+<h2>八、其他</h2>
+<p>本声明为应用内协议的组成部分，与《用户服务协议》《隐私政策》《开源协议说明》一并适用。本声明未尽事宜，适用中华人民共和国相关法律法规。</p>
+</article>
+<article class="doc" data-doc="copyright" data-lang="en" hidden>
+<h1>Wandisk Copyright Notice</h1>
+<p>Effective date: December 16, 2026</p>
+<h2>1. Ownership</h2>
+<ul>
+<li>App name: Wandisk (Chinese name 「腕盘」, project name BaiduPanWear)</li>
+<li>Package name: com.panwear.watch</li>
+<li>Copyright holders: Thinking114514 and contributors to the Wandisk open-source project (the “Rights Holders”)</li>
+<li>Repository: https://github.com/Thinking114514/wandisk</li>
+</ul>
+<h2>2. Scope of Copyright Protection</h2>
+<p>Unless otherwise stated, the following content of the App is protected by the Copyright Law of the People's Republic of China and applicable international treaties, and copyright belongs to the Rights Holders:</p>
+<ul>
+<li>All source code, scripts, build configurations and test code;</li>
+<li>App icons, interface design, interaction design, visual style and copy;</li>
+<li>Project documentation, guides, agreement texts and web pages.</li>
+</ul>
+<h2>3. Open Source License</h2>
+<p>The App's source code is released under the MIT License. Subject to the MIT License, anyone may freely use, copy, modify, merge, publish, distribute, sublicense and/or sell copies of the software, provided that:</p>
+<ol>
+<li>The original copyright notice and permission notice are retained in all copies or substantial portions of the software;</li>
+<li>This Copyright Notice and the LICENSE file are not removed or altered.</li>
+</ol>
+<p>The software is provided “AS IS”, without warranty of any kind, express or implied, including but not limited to warranties of merchantability, fitness for a particular purpose and non-infringement. The full terms are governed by the English text of the LICENSE file in the repository root.</p>
+<h2>4. Trademarks and Third-Party Marks</h2>
+<ul>
+<li>“Baidu”, “Baidu Netdisk” (百度网盘), the Baidu logo and related names and marks are trademarks or service marks of Beijing Baidu Netcom Science and Technology Co., Ltd. and its affiliates. The App is a third-party unofficial client with no affiliation, agency, cooperation, authorization or endorsement relationship with Baidu. Use of the App does not imply Baidu's endorsement or sponsorship, and no official relationship may be suggested in any way.</li>
+<li>“Android”, “Wear OS”, “Google” and “Google Play” are trademarks of Google LLC; “GitHub” is a trademark of GitHub, Inc.; Shizuku is a trademark or project name of its respective owner. Other names and marks appearing herein belong to their respective owners.</li>
+<li>Icons used in the App are drawn by the project or use open-source icon resources. For copyright and licenses of third-party components, see the Open Source Licenses.</li>
+</ul>
+<h2>5. Services and Data Ownership</h2>
+<p>The App accesses Baidu Netdisk services through public web endpoints. Baidu Netdisk's services, platform and the data stored therein belong to Baidu and the respective users. The App serves only as a local tool helping users access content they are entitled to access; it is not officially authorized or endorsed by Baidu.</p>
+<p>Copyright and other rights in files you create, upload, download, share or transfer through the App belong to you or the original rights holders. The Rights Holders claim no rights over them.</p>
+<h2>6. Restrictions and Anti-Impersonation</h2>
+<ol>
+<li>No individual or organization may remove, obscure or alter this Copyright Notice, the LICENSE file, or the rights notices under “Legal &amp; Agreements” in the App.</li>
+<li>The App or its derivatives must not be promoted, distributed or sold in the name of “official”, “authorized by Baidu” or “in cooperation with Baidu”, and no information may be published or fees collected under the name of the Rights Holders.</li>
+<li>Modifications and redistributions of the source code must comply with the MIT License, retain the original copyright and permission notices, and indicate modifications in a reasonable place.</li>
+<li>The App's name, icon or interface design must not be used for misleading the public, infringing others' rights, or violating laws and regulations.</li>
+</ol>
+<h2>7. Infringement Notices</h2>
+<p>If a rights holder believes that content in the App (excluding user data and third-party services) infringes their lawful rights, they may contact us with proof of ownership, specific links and contact information. We will verify and handle the matter promptly in accordance with the law (including removing, modifying or disconnecting the relevant content):</p>
+<ul>
+<li>Repository Issues: https://github.com/Thinking114514/wandisk/issues</li>
+<li>The official feedback group listed on the “Settings → About” page in the App</li>
+</ul>
+<h2>8. Miscellaneous</h2>
+<p>This Notice forms part of the in-app agreements and applies together with the Terms of Service, Privacy Policy and Open Source Licenses. Matters not covered herein are governed by the applicable laws of the People's Republic of China.</p>
+</article>
+<article class="doc" data-doc="oss" data-lang="zh" hidden>
+<h1>腕盘开源协议与第三方组件说明</h1>
+<p>生效日期：2026 年 12 月 16 日</p>
+<p>腕盘（Wandisk）是一款开源软件。本说明列明本应用所遵循的开源许可证、MIT 许可证全文、第三方开源组件及其许可，以及我们在分发时对许可证的遵守方式。</p>
+<h2>一、项目整体许可证</h2>
+<p>本应用源代码以 MIT 许可证发布，仓库根目录的 LICENSE 文件为正式文本。在遵守 MIT 许可证的前提下，你可以自由使用、复制、修改、合并、发布、分发、再许可和销售本软件，但须在所有副本或重要部分中保留版权声明与许可声明。</p>
+<h3>MIT 许可证全文（英文，正式文本）</h3>
+<p>MIT License</p>
+<p>Copyright (c) 2026 Thinking114514</p>
+<p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+<p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+<p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+<h3>中文参考译文（仅供参考，如与英文原文不一致，以英文原文为准）</h3>
+<p>MIT 许可证</p>
+<p>版权所有 (c) 2026 Thinking114514</p>
+<p>特此授予任何人免费获得本软件及相关文档文件（“软件”）副本的许可，允许不受限制地处理本软件，包括但不限于使用、复制、修改、合并、发布、分发、再许可和/或销售本软件副本的权利，并允许获得本软件的人这样做，但须符合以下条件：</p>
+<p>上述版权声明和本许可声明应包含在本软件的所有副本或重要部分中。</p>
+<p>本软件按“现状”提供，不附带任何明示或默示的担保，包括但不限于适销性、特定用途适用性和非侵权担保。在任何情况下，作者或版权持有人均不对因本软件或本软件的使用或其他交易而产生、引起或与之相关的任何索赔、损害或其他责任承担责任，无论是在合同诉讼、侵权诉讼还是其他诉讼中。</p>
+<h2>二、第三方开源组件</h2>
+<p>本应用在构建时使用了以下开源组件，它们分别遵循各自的开源许可证。各组件的版权归其作者或项目组织所有；本应用未修改其许可声明，并在下方予以致谢：</p>
+<ul>
+<li>AndroidX / Jetpack 系列（Core KTX、Activity Compose、Lifecycle、Navigation、Room、DataStore、WorkManager、Security Crypto、Hilt 等）：Apache License 2.0，版权归 The Android Open Source Project 及贡献者所有。</li>
+<li>Jetpack Compose（UI、Foundation、Material3、Material Icons）：Apache License 2.0，版权归 The Android Open Source Project 及贡献者所有。</li>
+<li>Wear OS 相关库（Wear Compose Foundation / Material3 / Navigation、Wear Tiles、ProtoLayout、Wear Input、Wear 基础库）：Apache License 2.0，版权归 The Android Open Source Project 及贡献者所有。</li>
+<li>Dagger / Hilt（依赖注入）：Apache License 2.0，版权归 Google LLC 及贡献者所有。</li>
+<li>Kotlin 标准库、kotlinx.coroutines、kotlinx.serialization：Apache License 2.0，版权归 JetBrains s.r.o. 及贡献者所有。</li>
+<li>OkHttp、Logging Interceptor、Retrofit 及 kotlinx-serialization-converter：Apache License 2.0，版权归 Square, Inc.、Jake Wharton 及贡献者所有。</li>
+<li>Coil（图片加载）：Apache License 2.0，版权归 Coil Contributors 所有。</li>
+<li>Shizuku（API 与 Provider，本地文件管理可选能力）：Apache License 2.0，版权归 RikkaApps / Rikka 及贡献者所有。</li>
+<li>kyant0/backdrop（液态玻璃折射与模糊效果，部分源码内嵌于本应用并保留原始许可头）：Apache License 2.0，版权归 2025 Kyant 所有。</li>
+</ul>
+<p>仅用于开发与测试、不随应用分发的组件：JUnit（Eclipse Public License 1.0）、Robolectric（MIT License）、AndroidX Test 与 Espresso（Apache License 2.0）。它们不包含在安装包中。</p>
+<h2>三、Apache License 2.0 说明</h2>
+<p>上述标注 Apache License 2.0 的组件，其许可全文可在 https://www.apache.org/licenses/LICENSE-2.0 查阅。根据该许可证：</p>
+<ol>
+<li>你可以在遵守许可证条款的前提下使用、修改和分发这些组件；</li>
+<li>分发包含这些组件的作品时，应保留其版权声明、许可声明与 NOTICE 文件（如有），并在修改过的文件中注明修改；</li>
+<li>这些组件按“现状”提供，不附带明示或默示担保；</li>
+<li>许可证还包含专利授权条款及商标使用限制，具体以许可证全文为准。</li>
+</ol>
+<h2>四、许可证合规说明</h2>
+<ul>
+<li>本应用的分发形式为包含上述第三方组件的安装包。对于以源码形式内嵌的组件（如 kyant0/backdrop 的液态玻璃实现），我们保留了原始版权与许可声明；对于以依赖形式引入的组件，其许可信息随构建元数据保留，并在此处集中列示。</li>
+<li>本应用未对任何第三方组件进行违反其许可证的修改或再许可。</li>
+<li>本应用整体以 MIT 许可证开源，不改变任何第三方组件自身许可证的效力；当本许可证与第三方组件许可证冲突时，就该组件而言以该组件许可证为准。</li>
+</ul>
+<h2>五、获取完整许可证文本</h2>
+<ul>
+<li>MIT 许可证全文：仓库根目录 LICENSE 文件，或 https://opensource.org/license/mit</li>
+<li>Apache License 2.0：https://www.apache.org/licenses/LICENSE-2.0</li>
+<li>各组件源码与许可证：见开源仓库 https://github.com/Thinking114514/wandisk 的依赖配置，或访问各组件官方仓库。</li>
+</ul>
+<h2>六、联系我们</h2>
+<p>如对开源许可有任何疑问，或认为本应用在使用开源组件时未遵守相应许可证，请通过以下方式联系：</p>
+<ul>
+<li>开源仓库 Issues：https://github.com/Thinking114514/wandisk/issues</li>
+<li>应用内“设置 → 关于”页面公布的官方反馈群</li>
+</ul>
+</article>
+<article class="doc" data-doc="oss" data-lang="en" hidden>
+<h1>Wandisk Open Source Licenses &amp; Third-Party Notices</h1>
+<p>Effective date: December 16, 2026</p>
+<p>Wandisk is open-source software. This document sets out the open-source license governing the App, the full text of the MIT License, the third-party open-source components and their licenses, and how we comply with those licenses when distributing the App.</p>
+<h2>1. Project License</h2>
+<p>The App's source code is released under the MIT License; the official text is the LICENSE file in the repository root. Subject to the MIT License, you may freely use, copy, modify, merge, publish, distribute, sublicense and sell the software, provided that the copyright notice and permission notice are retained in all copies or substantial portions.</p>
+<h3>MIT License (official English text)</h3>
+<p>MIT License</p>
+<p>Copyright (c) 2026 Thinking114514</p>
+<p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+<p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+<p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+<h2>2. Third-Party Open Source Components</h2>
+<p>The App uses the following open-source components. Each is governed by its own license; copyright belongs to its respective authors or projects. We leave their license notices unaltered and acknowledge them below:</p>
+<ul>
+<li>AndroidX / Jetpack (Core KTX, Activity Compose, Lifecycle, Navigation, Room, DataStore, WorkManager, Security Crypto, Hilt, etc.): Apache License 2.0, © The Android Open Source Project and contributors.</li>
+<li>Jetpack Compose (UI, Foundation, Material3, Material Icons): Apache License 2.0, © The Android Open Source Project and contributors.</li>
+<li>Wear OS libraries (Wear Compose Foundation / Material3 / Navigation, Wear Tiles, ProtoLayout, Wear Input, Wear base library): Apache License 2.0, © The Android Open Source Project and contributors.</li>
+<li>Dagger / Hilt (dependency injection): Apache License 2.0, © Google LLC and contributors.</li>
+<li>Kotlin standard library, kotlinx.coroutines, kotlinx.serialization: Apache License 2.0, © JetBrains s.r.o. and contributors.</li>
+<li>OkHttp, Logging Interceptor, Retrofit and kotlinx-serialization-converter: Apache License 2.0, © Square, Inc., Jake Wharton and contributors.</li>
+<li>Coil (image loading): Apache License 2.0, © Coil Contributors.</li>
+<li>Shizuku (API and Provider, optional local file management): Apache License 2.0, © RikkaApps / Rikka and contributors.</li>
+<li>kyant0/backdrop (liquid glass refraction and blur effects; portions embedded in the App with original license headers preserved): Apache License 2.0, © 2025 Kyant.</li>
+</ul>
+<p>Components used only for development and testing and not distributed with the App: JUnit (Eclipse Public License 1.0), Robolectric (MIT License), AndroidX Test and Espresso (Apache License 2.0). They are not included in the installation package.</p>
+<h2>3. About the Apache License 2.0</h2>
+<p>The full text of the Apache License 2.0 for the components listed above is available at https://www.apache.org/licenses/LICENSE-2.0. Under that license:</p>
+<ol>
+<li>You may use, modify and distribute these components subject to the license terms;</li>
+<li>When distributing works that include these components, you should retain their copyright notices, license notices and NOTICE files (if any), and note modifications in modified files;</li>
+<li>These components are provided “AS IS”, without express or implied warranties;</li>
+<li>The license also contains patent grant terms and trademark restrictions; the full license text prevails.</li>
+</ol>
+<h2>4. License Compliance</h2>
+<ul>
+<li>The App is distributed as an installation package containing the third-party components listed above. For components embedded as source (such as kyant0/backdrop's liquid glass implementation), we retain the original copyright and license notices; for components included as dependencies, license information is retained in build metadata and listed here.</li>
+<li>We do not modify or relicense any third-party component in violation of its license.</li>
+<li>The App as a whole is open-sourced under the MIT License, which does not alter the effect of any third-party component's own license; if this license conflicts with a third-party component's license, that component's license prevails for that component.</li>
+</ul>
+<h2>5. Obtaining Full License Texts</h2>
+<ul>
+<li>MIT License: the LICENSE file in the repository root, or https://opensource.org/license/mit</li>
+<li>Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0</li>
+<li>Component sources and licenses: see the dependency configuration in the open-source repository https://github.com/Thinking114514/wandisk, or visit each component's official repository.</li>
+</ul>
+<h2>6. Contact Us</h2>
+<p>For questions about open-source licensing, or if you believe the App fails to comply with a component's license, please contact us via:</p>
+<ul>
+<li>Repository Issues: https://github.com/Thinking114514/wandisk/issues</li>
+<li>The official feedback group listed on the “Settings → About” page in the App</li>
+</ul>
+</article>
+  </main>
+  <footer>
+    <p>腕盘（Wandisk）· 开源项目（MIT）· <a class="repo" href="https://github.com/Thinking114514/wandisk" target="_blank" rel="noopener">github.com/Thinking114514/wandisk</a></p>
+    <p>本页面由仓库内 Markdown 协议源文件生成；应用内「设置 → 关于 → 法律与协议」提供同一份离线全文。</p>
+  </footer>
+</div>
+<script>
+
+(function(){
+  var DOCS = [{"id":"terms","zh":"用户服务协议","en":"User Agreement"},{"id":"privacy","zh":"隐私政策","en":"Privacy Policy"},{"id":"copyright","zh":"版权声明","en":"Copyright Notice"},{"id":"oss","zh":"开源协议说明","en":"Open Source Licenses"}];
+  var state = {doc: 'terms', lang: 'zh'};
+
+  function parseHash(){
+    var h = (location.hash || '').replace('#', '');
+    if (!h) return;
+    var en = h.endsWith('-en');
+    var id = en ? h.slice(0, -3) : h;
+    if (DOCS.some(function(d){ return d.id === id; })) {
+      state.doc = id;
+      if (en) state.lang = 'en';
+    }
+    if (location.search.indexOf('lang=en') >= 0) state.lang = 'en';
+  }
+
+  function apply(){
+    document.querySelectorAll('article.doc').forEach(function(a){
+      var on = a.dataset.doc === state.doc && a.dataset.lang === state.lang;
+      a.hidden = !on;
+    });
+    document.querySelectorAll('#tabs button').forEach(function(b){
+      b.classList.toggle('active', b.dataset.doc === state.doc);
+      b.setAttribute('aria-selected', b.dataset.doc === state.doc ? 'true' : 'false');
+    });
+    document.querySelectorAll('.lang button').forEach(function(b){
+      b.classList.toggle('active', b.dataset.lang === state.lang);
+    });
+    var isZh = state.lang === 'zh';
+    document.documentElement.lang = isZh ? 'zh-CN' : 'en';
+    document.getElementById('page-title').textContent = isZh ? '法律与协议' : 'Legal & Agreements';
+    document.getElementById('page-sub').textContent = isZh
+      ? '用户服务协议 · 隐私政策 · 版权声明 · 开源协议说明'
+      : 'User Agreement · Privacy Policy · Copyright Notice · Open Source Licenses';
+    document.querySelectorAll('#tabs button').forEach(function(b){
+      var d = DOCS.filter(function(x){ return x.id === b.dataset.doc; })[0];
+      b.textContent = isZh ? d.zh : d.en;
+    });
+    var cur = DOCS.filter(function(d){ return d.id === state.doc; })[0];
+    document.title = '腕盘 · ' + (isZh ? cur.zh : cur.en) + ' | Wandisk';
+    var hash = state.doc + (isZh ? '' : '-en');
+    if (location.hash !== '#' + hash) history.replaceState(null, '', '#' + hash);
+  }
+
+  document.querySelectorAll('#tabs button').forEach(function(b){
+    b.addEventListener('click', function(){ state.doc = b.dataset.doc; apply(); window.scrollTo({top: 0, behavior: 'smooth'}); });
+  });
+  document.querySelectorAll('.lang button').forEach(function(b){
+    b.addEventListener('click', function(){ state.lang = b.dataset.lang; apply(); });
+  });
+  window.addEventListener('hashchange', function(){ parseHash(); apply(); });
+  parseHash();
+  apply();
+})();
+
+</script>
+</body>
+</html>

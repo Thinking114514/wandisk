@@ -45,6 +45,10 @@ class AuthViewModel @Inject constructor(
     val disclaimerAccepted: StateFlow<Boolean?> = settings.settings
         .map { it.disclaimerAccepted as Boolean? }
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
+    // 首次启动法律协议同意状态：null = 尚未从 DataStore 加载完成，不弹窗避免闪烁。
+    val legalAccepted: StateFlow<Boolean?> = settings.settings
+        .map { it.legalAccepted as Boolean? }
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages = _messages.asSharedFlow()
     /** 登录成功事件：由「本次登录动作」驱动页面返回，不依赖 session 状态推断
@@ -53,6 +57,9 @@ class AuthViewModel @Inject constructor(
     val loginSuccess = _loginSuccess.asSharedFlow()
 
     fun acceptDisclaimer() = viewModelScope.launch { settings.setDisclaimerAccepted() }
+
+    /** 同意《用户服务协议》与《隐私政策》（同时视为同意原有免责声明）。 */
+    fun acceptLegal() = viewModelScope.launch { settings.setLegalAccepted() }
 
     fun loginWithCookies(bduss: String, stoken: String?) = viewModelScope.launch {
         runCatching { repository.loginWithCookies(bduss, stoken) }

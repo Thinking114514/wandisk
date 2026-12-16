@@ -92,6 +92,11 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## 接口对照表
 见 [docs/api-map.md](docs/api-map.md)。
 
+## 法律与协议
+- 应用内：「设置 → 关于 → 法律与协议」离线查看《用户服务协议》《隐私政策》《版权声明》《开源协议说明》，支持中 / 英切换；首次启动需同意协议后才能使用。
+- 网页版：https://thinking114514.github.io/wandisk/legal/ （源文件在 `app/src/main/assets/legal/`，由 `tools/gen_legal_web.py` 生成 `docs/legal/`）。
+- 隐私口径：无开发者服务器、无统计 / 广告 / 崩溃上传 SDK；登录凭证、设置与日志仅保存在本机；网络仅直连百度网盘接口与 GitHub 更新源。
+
 ## 开源许可
 
 本项目以 [MIT License](LICENSE) 开源，欢迎 Issue / PR。

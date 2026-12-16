@@ -22,6 +22,7 @@ import com.panwear.watch.ui.screens.HomeScreen
 import com.panwear.watch.ui.screens.HomeEditorScreen
 import com.panwear.watch.ui.screens.ShortcutPickerScreen
 import com.panwear.watch.ui.screens.LocalFilesScreen
+import com.panwear.watch.ui.screens.LegalScreen
 import com.panwear.watch.ui.screens.LoginScreen
 import com.panwear.watch.ui.screens.PreviewScreen
 import com.panwear.watch.ui.screens.RecentsScreen
@@ -66,6 +67,7 @@ fun PanNavHost(
             LoginScreen(
                 relogin = relogin,
                 onBack = { navController.navigate(Routes.HOME) { popUpTo(Routes.LOGIN) { inclusive = true } } },
+                onOpenLegal = { navController.navigate(Routes.LEGAL) },
                 onWebLogin = {
                     // 多数 Wear 固件没有系统 WebView：先探测，避免跳进一个只能「返回」的死页面。
                     val hasWebView = runCatching { android.webkit.WebView.getCurrentWebViewPackage() }
@@ -212,7 +214,13 @@ fun PanNavHost(
                 onPickImage = { navController.navigate(Routes.IMAGE_PICKER) },
             )
         }
-        composable(Routes.ABOUT) { AboutScreen(onBack = { navController.popBackStack() }) }
+        composable(Routes.ABOUT) {
+            AboutScreen(
+                onBack = { navController.popBackStack() },
+                onLegal = { navController.navigate(Routes.LEGAL) },
+            )
+        }
+        composable(Routes.LEGAL) { LegalScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.CAPACITY) { CapacityScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.HOME_EDITOR) {
             HomeEditorScreen(

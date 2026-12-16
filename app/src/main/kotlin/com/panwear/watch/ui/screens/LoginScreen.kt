@@ -24,6 +24,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +66,8 @@ fun LoginScreen(
     // 用户主动点「重新登录」为 true：停留登录页，不被自动弹回（避免「闪一下就没了」）。
     relogin: Boolean = false,
     onWebLogin: () -> Unit = {},
+    // 打开应用内「法律与协议」页（首次同意弹窗的「查看协议全文」入口）。
+    onOpenLegal: () -> Unit = {},
     vm: AuthViewModel = hiltViewModel(),
     shizukuVm: ShizukuViewModel = hiltViewModel(),
 ) {
@@ -91,14 +94,17 @@ fun LoginScreen(
     // 关键：relogin=true（用户主动点「重新登录」）时绝不能因 session 已是登录态就自动返回，
     // 否则又回到「闪一下就没了」。所以场景 1 严格用 !relogin 门控。
     val session by vm.session.collectAsStateWithLifecycle()
+    // 首次启动法律协议同意状态：null = 尚未加载完成；false = 需要弹窗强制同意。
+    // 未同意前不自动跳主页，避免已登录的老用户升级后「弹窗一闪而过」。
+    val legalAccepted by vm.legalAccepted.collectAsStateWithLifecycle()
     var navigatedHome by remember { mutableStateOf(false) }
-    LaunchedEffect(session, relogin) {
-        if (!relogin && !navigatedHome && session !is AuthSession.Anonymous) {
+    LaunchedEffect(session, relogin, legalAccepted) {
+        if (!relogin && legalAccepted == true && !navigatedHome && session !is AuthSession.Anonymous) {
             navigatedHome = true
             onBack()
         }
     }
-    LaunchedEffect(Unit) { vm.loginSuccess.collect { if (!navigatedHome) { navigatedHome = true; onBack() } } }
+    LaunchedEffect(Unit) { vm.loginSuccess.collect { if (!navigatedHome && legalAccepted == true) { navigatedHome = true; onBack() } } }
 
     PanScreenScaffold(scrollState = listState) { padding ->
         ScalingLazyColumn(state = listState, contentPadding = padding, modifier = Modifier.fillMaxWidth()) {
@@ -149,26 +155,46 @@ fun LoginScreen(
         }
     }
 
-    // 首次启动免责声明：disclaimerAccepted 为 null 表示尚未加载完成，不弹窗避免闪烁。
-    val disclaimerAccepted by vm.disclaimerAccepted.collectAsStateWithLifecycle()
-    if (disclaimerAccepted == false) {
+    // 首次启动：必须阅读并同意《用户服务协议》与《隐私政策》才能继续（合并原免责声明文案）。
+    // legalAccepted 为 null 表示尚未加载完成，不弹窗避免闪烁。
+    val context = LocalContext.current
+    if (legalAccepted == false) {
         GlassAlertDialog(
             visible = true,
-            onDismissRequest = { /* 必须点确认才可继续，不支持滑动关闭 */ },
+            onDismissRequest = { /* 必须明确选择同意或退出，不支持滑动关闭 */ },
             confirmButton = {
-                Button(onClick = { vm.acceptDisclaimer() }, modifier = Modifier.iosPress()) { Text(tx("我已阅读并同意")) }
+                Button(onClick = { vm.acceptLegal() }, modifier = Modifier.iosPress()) { Text(tx("同意并继续")) }
             },
-            title = { Text(tx("使用说明与免责声明")) },
+            dismissButton = {
+                Button(onClick = {
+                    // 不同意则退出应用，不进行任何数据请求。
+                    (context as? android.app.Activity)?.finishAffinity()
+                }, modifier = Modifier.iosPress()) { Text(tx("不同意并退出")) }
+            },
+            title = { Text(tx("用户协议与隐私政策")) },
             text = {
                 // 社区分发版：说明性质、凭证存放位置、接口风险与责任边界；内容较长，可上下滚动查看。
                 // 注意：Wear 的 AlertDialog 以无限高度测量 text 插槽，这里绝不能套 verticalScroll
                 // （会抛 "Vertically scrollable component was measured with an infinity maximum height"）。
-                Text(
-                    tx("本应用是第三方非官方百度网盘客户端，与百度公司无关联，免费、无广告。") + "\n\n" +
-                        tx("登录需自行提供 BDUSS / STOKEN（等同登录态），仅加密保存在本机，不上传任何服务器。") + "\n\n" +
-                        tx("接口非官方开放，可能失效或触发风控，建议用小号；请遵守网盘协议与法律法规，使用风险自负。"),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Column {
+                    Text(
+                        tx("本应用是第三方非官方百度网盘客户端，与百度公司无关联，免费、无广告。") + "\n\n" +
+                            tx("登录需自行提供 BDUSS / STOKEN（等同登录态），仅加密保存在本机，不上传任何服务器。") + "\n\n" +
+                            tx("接口非官方开放，可能失效或触发风控，建议用小号；请遵守网盘协议与法律法规，使用风险自负。"),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        tx("继续使用前，请阅读并同意《用户服务协议》和《隐私政策》。"),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    PanChip(
+                        tx("查看协议全文"),
+                        iconRes = R.drawable.ic_win11_globe,
+                        onClick = onOpenLegal,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             },
         )
     }
@@ -180,7 +206,7 @@ fun LoginScreen(
 
     // 首次引导：同意免责声明后，引导申请 Shizuku 权限（用于文件管理访问手表全盘）。
     // 需先安装并启动 Shizuku/Sui；已授权或跳过则不再弹出。
-    if (disclaimerAccepted == true && shizukuGuideDone == false && !shizukuState.granted) {
+    if (legalAccepted == true && shizukuGuideDone == false && !shizukuState.granted) {
         GlassAlertDialog(
             visible = true,
             onDismissRequest = { shizukuVm.markGuideDone() },

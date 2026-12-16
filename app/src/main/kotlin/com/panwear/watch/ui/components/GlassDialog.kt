@@ -89,6 +89,9 @@ fun GlassAlertDialog(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                // 顶对齐：弹窗内容（标题+长文本+按钮）常超过 227dp 表盘高度，
+                // 默认的「首项居中」会把标题推到屏幕上沿之外，改为从顶部开始、向下滚动看按钮。
+                autoCentering = null,
             ) {
                 item { title() }
                 item { text() }

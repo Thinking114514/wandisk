@@ -21,7 +21,15 @@
 - 禁止手工 `rm 产物/腕盘-v*.apk` 批量删包——用户需要回档能力。
 - **只出正式版（2026-12-13 用户明确要求）**：以后每次迭代构建完直接 `tools/release.sh` 归档为正式版，
   不再另建「vX.Y.Z测试版」目录。原因：测试包与正式版内容完全一致，重复产出只增加安装选择成本。
-- 当前版本：**v2.4.54 (274)**。全量多语言切换（九语言），文案表 **533 条/语言**。
+- 当前版本：**v2.4.55 (275)**。全量多语言切换（九语言），文案表 **547 条/语言**。
+  - **法律协议全套 + 首次启动强制同意（v2.4.55，用户要求）**：① `app/src/main/assets/legal/{zh,en}/{terms,privacy,copyright,oss}.md`
+    四类协议中英全文（用户服务协议 / 隐私政策 / 版权声明 / 开源协议说明）；隐私政策按现状如实写（无服务器、无统计广告崩溃 SDK、
+    凭证与日志仅本机、仅连百度 API 与 GitHub）。② `ui/screens/LegalScreen.kt`（路由 `legal`）：离线阅读、四类切换、中英切换、
+    网页版入口；关于页新增「法律与协议」按钮；`AppLinks.LEGAL_WEB_URL = https://thinking114514.github.io/wandisk/legal/`。
+    ③ 首次启动：`SettingsRepository` 新增 `legalAccepted`（键 `legal_accepted_v1`）+ `setLegalAccepted()`（同时置位 disclaimerAccepted）；
+    `AuthViewModel.legalAccepted / acceptLegal()`；LoginScreen 合并弹窗（同意并继续 / 不同意并退出 / 查看协议全文），
+    未同意前禁止自动跳主页与 Shizuku 引导。④ 网页版由 `tools/gen_legal_web.py` 生成到 `docs/legal/index.html`（自包含静态页，
+    GitHub Pages 源 master /docs）；Markdown 副本同步在 `docs/legal/{zh,en}/`。⑤ 九语言各补 14 条界面文案。
   - **手机兼容 + 布局适配（v2.4.54，用户要求）**：① 闪退根因是 `MainActivity` 注册 `AmbientLifecycleObserver`
     依赖手表共享库 `com.google.android.wearable`，手机无此库在生命周期回调抛 `IllegalStateException: Could not find
     wearable shared library classes`（`runCatching` 兜不住异步回调）；现在 `packageManager.hasSystemFeature(FEATURE_WATCH)`

@@ -21,6 +21,7 @@ object Routes {
     const val RECENTS = "recents"
     const val SETTINGS = "settings"
     const val ABOUT = "about"
+    const val LEGAL = "legal"
     const val CAPACITY = "capacity"
     const val HOME_EDITOR = "home_editor"
     const val SHORTCUT_PICKER = "shortcut_picker"
